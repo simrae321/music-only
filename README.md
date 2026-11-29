@@ -112,3 +112,5 @@ Espressif chips.
 
 ## Acknowledgements
 Developed with the assistance of Claude (Anthropic).
+Khadas Technology: Special thanks goes out to the technical team at Khadas who helped enormously when it came to interfacing
+with their brilliant "Maker" version of their Tone2 DAC, making native volume adjustment, filter switching and muting possible.
