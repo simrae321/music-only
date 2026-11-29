@@ -5,16 +5,20 @@ microSD card, a USB drive, DLNA/UPnP music servers or internet radio. The sound 
 USB DAC, or over I²S to a DAC such as the Khadas Tone2. Everything is controlled from a web page on
 any phone, tablet or computer on the same network: there's no screen and no app to install.
 
-![The web page on a computer, in the black finish](docs/screenshot.png)
+<img width="1528" height="913" alt="msedge_pahO2uuMgF" src="https://github.com/user-attachments/assets/536d9521-8e69-41bb-a723-1b8c109c8124" />
+<img width="1912" height="914" alt="msedge_kWfYq7k8fp" src="https://github.com/user-attachments/assets/8355950b-f51a-4e40-9dac-f1e3b075d129" />
+
 
 ## Features
+
 - **Formats:**
   - FLAC (bit-perfect, up to 24-bit/192 kHz);
   - ALAC, AAC and MP3, including in MP4/M4A files;
   - Ogg FLAC.
 
   Gapless playback throughout.
-- **Bit-perfect check:** an MD5 check at the DAC proves the music arrives untouched, and the page
+- **Bit-perfect check:** an MD5 check at the DAC proves the music arrives untouched, and the page![Uploading msedge_pahO2uuMgF.png…]()
+
   says why when it isn't (volume, room correction, crossfeed, normalisation).
 - **Sources:**
   - microSD card and USB drive, with uploads from the browser;
@@ -38,6 +42,7 @@ any phone, tablet or computer on the same network: there's no screen and no app 
   - a setup network with a captive portal for first start;
   - firmware updates from the web page, with automatic rollback;
   - a name of your choice on the network (`http://<name>.local/`).
+
 
 ## Hardware
 - **Board:** Waveshare **ESP32-P4-WIFI6-POE-ETH**. It has an ESP32-P4 with 32 MB PSRAM, an ESP32-C6
