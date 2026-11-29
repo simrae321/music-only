@@ -17,8 +17,7 @@ any phone, tablet or computer on the same network: there's no screen and no app 
   - Ogg FLAC.
 
   Gapless playback throughout.
-- **Bit-perfect check:** an MD5 check at the DAC proves the music arrives untouched, and the page![Uploading msedge_pahO2uuMgF.png…]()
-
+- **Bit-perfect check:** an MD5 check at the DAC proves the music arrives untouched, and the page
   says why when it isn't (volume, room correction, crossfeed, normalisation).
 - **Sources:**
   - microSD card and USB drive, with uploads from the browser;
