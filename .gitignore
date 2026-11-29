@@ -1,0 +1,18 @@
+# Build output and downloaded components
+build/
+build-*/
+managed_components/
+dependencies.lock
+
+# Your own settings (copy main/config.example.h to main/config.h)
+main/config.h
+
+# Local configuration files made by menuconfig and editors
+sdkconfig.old
+.vscode/
+*.zip
+
+# Editor and OS clutter
+.DS_Store
+Thumbs.db
+*~

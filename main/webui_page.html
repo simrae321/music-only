@@ -1,0 +1,2056 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 S. Rae  SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c9cdd1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Music Only</title>
+<link rel="icon" href="data:,">
+<script>/* the finish chosen on this browser (step 55): before anything is drawn */
+try{if(localStorage.getItem("finish")==="black"){document.documentElement.dataset.finish="black";document.querySelector('meta[name=theme-color]').content="#2a2d31"}}catch(e){}</script>
+<style>
+/* "Faceplate": the front panel of a hi-fi component. Brushed aluminium, a dark
+   glass display window with fluorescent-display text, push keys with lamps.
+   Fonts (served by the board): Doto (dot matrix) for the display, Barlow Semi
+   Condensed for everything engraved. Both SIL Open Font License. */
+@font-face{font-family:Doto;src:url(/f/doto-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Doto;src:url(/f/doto-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Barlow;src:url(/f/barlow-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Barlow;src:url(/f/barlow-600.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{
+  --alu:#c9cdd1;--alu-hi:#eceef0;--alu-lo:#a7acb2;--alu-key:#d9dce0;
+  --engrave:#454b52;--engrave-soft:#6b727a;
+  --glass:#0c1416;--vfd:#7ef0d6;--vfd-dim:#2c6559;--vfd-mid:#4f9e8c;--vfd-glow:rgba(126,240,214,.5);
+  --lamp:#ffad2b;--lamp-off:#857c71;--ok:#4fe0a2;--bad:#e2513f;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* phones turned sideways: no "font boosting" */
+body{font:500 16px/1.3 Barlow,"Arial Narrow",sans-serif;color:var(--engrave);
+  background:var(--alu) repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,rgba(0,0,0,.035) 1px 3px);min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+svg{width:24px;height:24px;fill:currentColor;display:block}
+.engr{text-shadow:0 1px 0 var(--alu-hi)}
+
+/* layout: one column on a phone, the panel beside the library on a big screen */
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 18px 9px}
+.brand{font-weight:600;font-size:16px;letter-spacing:.4px}
+.hdr{display:flex;align-items:center;gap:14px}
+#setkey{width:40px;height:30px;display:flex;align-items:center;justify-content:center}
+#setkey svg{width:19px;height:19px}
+#lamp{width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:0 0 5px var(--bad)}
+#lamp.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+main{max-width:520px;margin:0 auto}
+#panel{padding:0 18px}
+@media(min-width:960px){
+  main{max-width:none;display:grid;grid-template-columns:440px 1fr;height:calc(100vh - 47px)}
+  #panel{overflow:auto;padding-bottom:24px}
+  #lib{overflow:auto;border-left:1px solid var(--alu-lo);box-shadow:inset 1px 0 0 var(--alu-hi)}
+}
+
+/* the cover: a window cut into the panel */
+.cover{position:relative;width:100%;max-width:min(100%,44vh);margin:0 auto;aspect-ratio:1;border-radius:3px;
+  background:#20262b;box-shadow:inset 0 0 0 1px rgba(0,0,0,.3),0 1px 0 var(--alu-hi);overflow:hidden;display:flex;align-items:center;justify-content:center}
+@media(min-width:960px){.cover{max-width:min(100%,38vh)}}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+.cover img.on{display:block}
+#noart{font-family:Doto;font-weight:700;color:var(--vfd-dim);font-size:20px}
+
+/* the display window */
+.win{margin-top:14px;background:var(--glass);border-radius:6px;padding:14px 16px 12px;
+  box-shadow:inset 0 2px 7px #000,0 1px 0 var(--alu-hi);color:var(--vfd);font-family:Doto,monospace;font-weight:500}
+.win .glow{text-shadow:0 0 7px var(--vfd-glow)}
+#title{font-weight:700;font-size:23px;line-height:1.12;min-height:1.12em;overflow-wrap:anywhere}
+#artist{font-size:17px;margin-top:6px;min-height:1.2em}
+#album{font-size:17px;color:var(--vfd-mid);min-height:1.2em}
+.win .row{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:14px;font-variant-numeric:tabular-nums}
+
+#fmt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#time{white-space:nowrap}
+/* the progress bar is a range input drawn as a display segment */
+.seek{-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:6px 0 0;background:transparent}
+.seek::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--vfd) var(--p,0%),var(--vfd-dim) var(--p,0%))}
+.seek::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--vfd) var(--p,0%),var(--vfd-dim) var(--p,0%))}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:16px;margin-top:-6px;border-radius:1px;background:var(--vfd);box-shadow:0 0 6px var(--vfd)}
+.seek::-moz-range-thumb{width:6px;height:16px;border:0;border-radius:1px;background:var(--vfd);box-shadow:0 0 6px var(--vfd)}
+.seek{touch-action:pan-y}
+.seek:disabled::-webkit-slider-thumb{visibility:hidden}
+.seek:disabled::-moz-range-thumb{visibility:hidden}
+
+/* push keys */
+.key{border-radius:5px;background:linear-gradient(#eef0f2,#c3c7cb);color:#3b4046;
+  box-shadow:inset 0 1px 0 #fff,0 2px 0 var(--alu-lo),0 3px 5px rgba(0,0,0,.25);transition:transform .06s,box-shadow .06s}
+.key:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff,0 0 0 var(--alu-lo),0 1px 2px rgba(0,0,0,.25)}
+.key:disabled{opacity:.45;cursor:default}
+.transport{display:flex;gap:10px;margin-top:18px}
+.transport .key{flex:1;height:56px;display:flex;align-items:center;justify-content:center}
+.transport .key svg{width:28px;height:28px}
+#play{flex:1.4}
+.modes{display:flex;gap:10px;margin-top:14px}
+.mode{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.mode .led{width:6px;height:6px;border-radius:50%;background:var(--lamp-off)}
+.mode.on .led{background:var(--lamp);box-shadow:0 0 7px var(--lamp)}
+.mode .key{width:100%;height:36px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.mode[hidden]{display:none}
+
+/* the volume fader: a slot in the panel with an aluminium cap, dB marks engraved below */
+.volume{margin-top:22px}
+.volhead{display:flex;align-items:center;gap:10px}
+.volread{flex:1;background:var(--glass);border-radius:4px;padding:6px 10px;box-shadow:inset 0 2px 5px #000,0 1px 0 var(--alu-hi);
+  color:var(--vfd);font-family:Doto;font-weight:700;font-size:20px;text-shadow:0 0 7px var(--vfd-glow);font-variant-numeric:tabular-nums}
+.volread small{font-family:Barlow;font-weight:500;font-size:13px;color:var(--vfd-dim);text-shadow:none;margin-left:8px}
+#mutekey{height:36px;padding:0 14px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+#mutekey .led{width:6px;height:6px;border-radius:50%;background:var(--lamp-off)}
+#mutekey.on .led{background:var(--lamp);box-shadow:0 0 7px var(--lamp)}
+.fader{position:relative;margin-top:12px;padding:0 13px}
+#vol{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;touch-action:pan-y}
+#vol::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#2a2f34;box-shadow:inset 0 2px 3px #000,0 1px 0 var(--alu-hi)}
+#vol::-moz-range-track{height:8px;border-radius:4px;background:#2a2f34;box-shadow:inset 0 2px 3px #000,0 1px 0 var(--alu-hi)}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:40px;margin-top:-16px;border-radius:4px;
+  background:linear-gradient(90deg,#b8bcc1,#f1f2f3 45%,#f1f2f3 55%,#b8bcc1),#ddd;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 3px 5px rgba(0,0,0,.35)}
+#vol::-moz-range-thumb{width:26px;height:40px;border:0;border-radius:4px;
+  background:linear-gradient(90deg,#b8bcc1,#f1f2f3 45%,#f1f2f3 55%,#b8bcc1);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 3px 5px rgba(0,0,0,.35)}
+.scale{position:relative;height:26px;margin:0 26px;font-size:12px;color:var(--engrave-soft)}
+.scale span{position:absolute;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.scale span::before{content:"";width:1px;height:6px;background:var(--engrave-soft);margin-bottom:2px}
+#volnote{font-size:13px;color:var(--engrave-soft);margin-top:2px}
+/* touch screens: a slider takes a tap first (the "guard" over it), then slides; it locks again soon after */
+.lockable{position:relative}
+.guard{display:none;position:absolute;left:0;right:0;top:-10px;bottom:-10px;z-index:2;touch-action:pan-y;cursor:pointer}
+@media (hover:none) and (pointer:coarse){.guard{display:block}}
+.lockable.open .guard{display:none}
+.lockable .tip{display:none;position:absolute;left:0;font-family:Barlow,sans-serif;font-size:13px;font-weight:600;
+  color:var(--lamp);text-shadow:none;pointer-events:none;white-space:nowrap}
+.lockable.open .tip{display:block}
+#barbox .tip{top:calc(100% + 8px)}                        /* in place of the DAC line, for a moment */
+.win:has(#barbox.open) .dacrow{visibility:hidden}
+#volbox .tip{top:calc(100% + 28px)}                       /* in place of the note under the scale */
+.volume:has(#volbox.open) #volnote{visibility:hidden}
+.win .lockable.open .seek::-webkit-slider-thumb{width:10px;height:22px;margin-top:-9px;box-shadow:0 0 10px var(--vfd),0 0 3px #fff}
+.win .lockable.open .seek::-moz-range-thumb{width:10px;height:22px;box-shadow:0 0 10px var(--vfd),0 0 3px #fff}
+.fader.open #vol::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--lamp),0 0 12px var(--lamp)}
+.fader.open #vol::-moz-range-thumb{box-shadow:0 0 0 2px var(--lamp),0 0 12px var(--lamp)}
+/* the DAC, under the track bar */
+/* the bit-perfect check: a display legend, like a tuner's STEREO indicator */
+.legends{display:flex;justify-content:flex-end;margin:-8px -6px 2px 0;height:17px}
+.legend{font-family:Barlow,sans-serif;font-weight:600;font-size:11px;letter-spacing:1.6px;line-height:17px;color:var(--vfd-dim);
+  opacity:.5;padding:0 4px;background:none;border:0;cursor:pointer}
+.legend.on{color:var(--vfd);opacity:1;text-shadow:0 0 7px var(--vfd-glow)}
+.legend.half{color:var(--vfd-mid);opacity:1;animation:vfdpulse 2.4s ease-in-out infinite}
+.legend.mid{color:var(--vfd-mid);opacity:1}
+.legend.bad{color:var(--lamp);opacity:1;text-shadow:0 0 7px rgba(255,173,43,.55)}
+/* headphone crossfeed on (step 57b): lit amber, so it isn't left on for loudspeakers */
+.legend.xf{color:var(--lamp);opacity:1;text-shadow:0 0 7px rgba(255,173,43,.55);margin-right:10px}
+.legend.xf[hidden]{display:none}
+.ab-cred{line-height:1.55}                             /* About: the credits (step 60) */
+@keyframes vfdpulse{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.legend.half{animation:none}}
+#bp-list{list-style:none;margin:6px 0 0;padding:0;max-height:38vh;overflow:auto}
+#bp-list li{padding:9px 2px;border-top:1px solid rgba(0,0,0,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);font-size:15px;overflow-wrap:anywhere}
+#bp-list li .s{font-size:12px;color:var(--engrave-soft);margin-top:2px}
+.dacrow{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-family:Barlow,sans-serif;font-size:13px;color:var(--vfd-mid)}
+#dacl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dacl.none{color:var(--lamp)}
+#dacw{white-space:nowrap;font-variant-numeric:tabular-nums}
+#dacw.warn,#dac-3.warn{color:var(--lamp)}
+
+/* the library */
+#lib{padding:22px 18px 80px}
+@media(min-width:960px){#lib{padding-top:12px}}
+/* step 63: a third column of sound keys on wide screens (desktop) */
+#snd{display:none}
+@media(min-width:1280px){
+  main{grid-template-columns:440px 1fr 330px}
+  #snd{display:block;overflow:auto;padding:12px 18px 40px;border-left:1px solid var(--alu-lo);box-shadow:inset 1px 0 0 var(--alu-hi)}
+}
+#snd .qs-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 0;font-weight:600;font-size:15px}
+#snd .qs-h:first-child{margin-top:4px}
+#snd .qs-s{font-size:12px;color:var(--engrave-soft);margin-top:3px;min-height:1.2em}
+#snd .eqtabs{margin-top:8px}#snd .eqtabs .key,#snd .memkeys .key{height:34px;font-size:13px}
+#snd .memkeys{margin-top:8px;gap:6px}#snd .memkeys .key{padding:0 10px}
+#snd .fltkeys{grid-template-columns:repeat(2,1fr);gap:6px}#snd .fltkeys .key{height:32px}
+#snd .qs-more{margin-top:22px;display:flex;gap:8px}#snd .qs-more .key{flex:1;height:34px;font-size:13px;font-weight:600}
+#snd .qs-sep{border-top:1px solid var(--alu-lo);box-shadow:0 1px 0 var(--alu-hi);margin:14px 0 0}
+.sources{display:flex;border-radius:5px;overflow:hidden;box-shadow:0 2px 0 var(--alu-lo),0 2px 5px rgba(0,0,0,.2);position:sticky;top:0;z-index:2}
+.sources button{flex:1;padding:11px 2px;font-weight:600;font-size:15px;background:linear-gradient(#e7e9eb,#c8ccd0);border-right:1px solid var(--alu-lo)}
+.sources button:last-child{border-right:0}
+.sources button.on{background:linear-gradient(#3a4046,#2b3035);color:var(--vfd);text-shadow:0 0 6px var(--vfd-glow)}
+.sources button:disabled{color:var(--alu-lo);cursor:default}
+.crumb{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 0}
+.crumb .key{width:38px;height:32px;display:flex;align-items:center;justify-content:center;flex:none}
+.crumb .key svg{width:20px;height:20px}
+.crumb .key[hidden]{display:none}
+#where{flex:1;font-size:14px;color:var(--engrave-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list{list-style:none;margin:0;padding:0}
+#list li,#net-list li{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid rgba(0,0,0,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+#list li:last-child,#net-list li:last-child{border-bottom:1px solid rgba(0,0,0,.13)}
+#list .led,#net-list .led{width:7px;height:7px;border-radius:50%;flex:none;background:transparent;margin-left:2px}
+#list li.now .led,#net-list li.now .led{background:var(--lamp);box-shadow:0 0 7px var(--lamp)}
+#list .ic,#net-list .ic{width:20px;height:20px;color:var(--engrave-soft);flex:none}
+#list .nm,#net-list .nm{flex:1;min-width:0;padding:8px 0;cursor:pointer;color:#2c3237;font-size:17px;text-align:left}
+#list .nm .t,#net-list .nm .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .nm .s,#net-list .nm .s{font-size:13px;color:var(--engrave-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list li.now .nm,#net-list li.now .nm{color:#000;font-weight:600}
+#list .act{width:40px;height:32px;display:flex;align-items:center;justify-content:center;flex:none}
+#list .act svg{width:18px;height:18px}
+#list .msg{display:block;padding:22px 2px;color:var(--engrave-soft);border:0;box-shadow:none}
+#list li.add .nm{color:var(--engrave)}
+
+/* sheets: a panel that slides up */
+.veil{position:fixed;inset:0;background:rgba(30,34,38,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.veil.on{display:flex}
+.sheet{width:100%;max-width:520px;background:var(--alu) repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,rgba(0,0,0,.035) 1px 3px);
+  border-radius:10px 10px 0 0;padding:18px 18px 22px;box-shadow:0 -4px 18px rgba(0,0,0,.3);animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none}.key{transition:none}}
+.sheet h2{font-size:18px;font-weight:600;margin:0 0 14px;overflow-wrap:anywhere;white-space:pre-line}
+.sheet .keys{display:flex;flex-direction:column;gap:10px}
+.sheet .keys .key{height:46px;font-weight:600;font-size:16px}
+.sheet label{display:block;font-size:14px;margin:12px 0 5px}
+.sheet input{width:100%;height:42px;border:0;border-radius:4px;padding:0 10px;background:var(--glass);color:var(--vfd);
+  box-shadow:inset 0 2px 5px #000,0 1px 0 var(--alu-hi);font-family:Doto;font-weight:700;font-size:17px;caret-color:var(--vfd)}
+.sheet input::placeholder{color:var(--vfd-dim)}
+.sheet .hint{font-size:13px;color:var(--engrave-soft);margin-top:4px}
+.sheet .err{color:#a3261a;font-size:14px;min-height:20px;margin-top:10px}
+.sheet .row2{display:flex;gap:10px;margin-top:8px}
+.sheet .row2 .key{flex:1;height:46px;font-weight:600}
+.sheet .key.go{background:linear-gradient(#3a4046,#2b3035);color:var(--vfd);text-shadow:0 0 6px var(--vfd-glow);box-shadow:0 2px 0 #1b1f23,0 3px 5px rgba(0,0,0,.3)}
+
+/* uploading: a display window with the progress */
+.upwin{background:var(--glass);border-radius:6px;padding:12px 14px;box-shadow:inset 0 2px 6px #000,0 1px 0 var(--alu-hi);
+  color:var(--vfd);font-family:Doto,monospace;font-weight:700;font-size:16px;text-shadow:0 0 6px var(--vfd-glow)}
+.upwin .f{color:var(--vfd-mid);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:6px 0 10px}
+.upbar{height:6px;border-radius:3px;background:var(--vfd-dim)}.upbar i{display:block;height:100%;width:0;border-radius:3px;background:var(--vfd);box-shadow:0 0 6px var(--vfd)}
+.sheet .check{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:15px}
+.sheet .check input{width:20px;height:20px;box-shadow:none;accent-color:var(--lamp)}
+#lib.drop{outline:3px dashed var(--lamp);outline-offset:-6px}
+/* settings: a taller sheet in sections */
+.sheet.tall{max-height:92vh;overflow:auto;overscroll-behavior:contain}
+.sheet .sect{font-size:13px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--engrave-soft);margin:20px 0 8px;
+  padding-top:14px;border-top:1px solid rgba(0,0,0,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.sheet h2+.sect{margin-top:4px;padding-top:0;border:0;box-shadow:none}
+.sheet .keys+.keys{margin-top:10px}
+#net-list{list-style:none;margin:10px 0 0;padding:0}
+#net-list .msg{display:block;padding:14px 2px;color:var(--engrave-soft);border:0;box-shadow:none;min-height:0}
+.upwin .ok{color:var(--ok)}
+.upwin .f2{color:var(--vfd-mid);font-weight:500;margin-top:6px;overflow-wrap:anywhere}
+.sheet .hint a{color:var(--engrave);font-weight:600}
+.sheet .key[hidden],.sheet .upbar[hidden],.sheet .keys[hidden]{display:none}
+/* room correction (step 48) */
+#eq-plot{display:block;width:100%;height:190px;border-radius:6px;background:var(--glass);box-shadow:inset 0 2px 6px #000,0 1px 0 var(--alu-hi)}
+.eqhead,.eqrow{display:grid;grid-template-columns:22px 64px 1fr 1fr 1fr 30px;gap:5px;align-items:center}
+.eqhead{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--engrave-soft);margin:12px 0 4px}
+.eqrow{margin-bottom:6px}
+.sheet .eqrow input[type=text],.eqrow select,.sheet textarea{height:36px;font-size:15px;padding:0 6px;border:0;border-radius:4px;background:var(--glass);
+  color:var(--vfd);box-shadow:inset 0 2px 5px #000,0 1px 0 var(--alu-hi);font-family:Doto,monospace;font-weight:700;width:100%;min-width:0}
+.eqrow select{appearance:none;-webkit-appearance:none;text-align:center;padding:0 2px}
+.sheet .eqrow input[type=checkbox]{width:20px;height:20px;box-shadow:none;accent-color:var(--lamp);margin:0}
+.eqrow input:disabled{opacity:.25}
+.eqrow.off input[type=text],.eqrow.off select{opacity:.45}
+.eqrow .key{height:36px;padding:0;font-size:18px;line-height:1}
+.sheet textarea{height:120px;padding:8px;font-size:13px;font-weight:500;resize:vertical}
+.eqtabs{display:flex;gap:8px;margin-top:10px}
+.eqtabs .key{flex:1;height:38px;font-weight:600}
+/* the Tone2's DAC filter (step 61): 4 then 3 keys */
+.fltkeys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.fltkeys .key{height:38px;font-weight:600;font-size:13px;padding:0 4px}
+.eqtabs .key.sel{background:linear-gradient(#3a4046,#2b3035);color:var(--vfd);text-shadow:0 0 6px var(--vfd-glow)}
+.eqtabs[hidden],.eqpaste[hidden]{display:none}
+.eqpre{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin-top:12px}
+.sheet .eqpre input{height:38px;font-family:Doto,monospace;font-weight:700;color:var(--vfd)}
+.sheet .eqpre input:disabled{opacity:.6}
+.sheet .warn{color:#a3261a}
+/* filter memories and level normalisation (step 54) */
+.memkeys{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.memkeys .key{flex:0 1 auto;height:38px;padding:0 14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.memkeys .key.sel,.eqtabs .key.sel,.fltkeys .key.sel{background:linear-gradient(#3a4046,#2b3035);color:var(--vfd);text-shadow:0 0 6px var(--vfd-glow)}
+.memrow{display:grid;grid-template-columns:22px 1fr auto auto 34px;gap:6px;align-items:center;margin-bottom:6px}
+.memrow .n{font-family:Doto,monospace;font-weight:700;color:var(--engrave-soft);text-align:center}
+.sheet .memrow input[type=text]{height:36px;font-size:15px;padding:0 8px;font-family:Doto,monospace;font-weight:700;color:var(--vfd)}
+.memrow .key{height:36px;padding:0 12px;font-weight:600}
+.memrow .key.x{padding:0;font-size:18px}
+.memrow.cur input{box-shadow:inset 0 2px 5px #000,0 0 0 2px var(--vfd-dim)}
+.normrow{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;margin-top:10px}
+.mbrow{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;margin-top:10px}
+.mbrow input{height:38px}.mbrow .key{height:38px;font-weight:600}
+.sheet .normrow input{height:38px;font-family:Doto,monospace;font-weight:700;color:var(--vfd)}
+/* passing messages appear in a small display strip */
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92vw;background:var(--glass);color:var(--vfd);
+  font-family:Doto;font-weight:700;font-size:15px;padding:10px 16px;border-radius:5px;text-shadow:0 0 6px var(--vfd-glow);
+  box-shadow:0 4px 14px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:12}
+#actions,#pwst,#eqst{z-index:11}                                 /* over the settings sheet */
+#toast.on{opacity:1}
+#shelf.on~#toast{bottom:64px}
+/* the album shelf: covers to flick through, full screen, like a dark showroom */
+#albkey{height:30px;padding:0 11px 0 8px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+#albkey svg{width:18px;height:18px}
+#shelf{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;color:var(--vfd);user-select:none;-webkit-user-select:none;
+  background:radial-gradient(120% 80% at 50% 38%,#17252a 0,#0b1316 55%,#05090a 100%)}
+#shelf.on{display:flex}
+.sh-top{display:flex;align-items:center;gap:12px;padding:10px 14px 0;padding-top:max(10px,env(safe-area-inset-top))}
+.sh-top .key{height:34px;padding:0 14px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;flex:none}
+.sh-top .key svg{width:18px;height:18px}
+#sh-again{padding:0 9px}
+.sh-name{font-family:Barlow,sans-serif;font-weight:600;font-size:13px;letter-spacing:2.4px;color:var(--vfd-mid);text-transform:uppercase}
+#sh-count{flex:1;text-align:right;font-family:Doto,monospace;font-weight:700;font-size:16px;color:var(--vfd-mid);font-variant-numeric:tabular-nums;white-space:nowrap}
+#sh-stage{position:relative;flex:none;height:60vh;perspective:1100px;touch-action:none;cursor:grab;overflow:hidden;outline:none}
+.sh-fill{flex:1;min-height:0}
+#sh-stage.drag{cursor:grabbing}
+.sh-c{position:absolute;left:50%;top:50%;border-radius:3px;will-change:transform;backface-visibility:hidden;
+  background:#1d2529;box-shadow:0 18px 40px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.05)}
+@media not ((hover:none) and (pointer:coarse)){.sh-c{-webkit-box-reflect:below 3px linear-gradient(transparent 72%,rgba(255,255,255,.13))}}
+.sh-c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:3px;pointer-events:none;-webkit-user-drag:none}
+.sh-c{width:var(--s,300px);height:var(--s,300px)}
+.sh-c .shade{position:absolute;inset:0;border-radius:3px;background:#05090a;pointer-events:none;will-change:opacity}
+/* phones and tablets: no mirror and no soft shadows (each is redrawn on every frame of movement) */
+@media (hover:none) and (pointer:coarse){.sh-c{box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+  .sh-c.txt{box-shadow:inset 0 0 0 1px rgba(126,240,214,.14)}}
+.sh-c.txt{background:linear-gradient(160deg,#16262a,#0d1719);box-shadow:inset 0 0 0 1px rgba(126,240,214,.14),0 18px 40px rgba(0,0,0,.65);
+  display:flex;flex-direction:column;justify-content:center;padding:calc(var(--s,300px)*.09);font-family:Doto,monospace;overflow:hidden}
+.sh-c.txt .a{flex:none;width:100%;font-weight:500;font-size:var(--fa);line-height:1.2;color:var(--vfd-mid);margin-bottom:.6em;overflow-wrap:break-word;
+  max-height:3.6em;overflow:hidden}
+.sh-c.txt .b{flex:none;width:100%;font-weight:700;font-size:var(--fb);line-height:1.15;color:var(--vfd);text-shadow:0 0 8px var(--vfd-glow);overflow-wrap:break-word;
+  max-height:5.75em;overflow:hidden}
+/* a short window (a phone on its side): the name and the lamp go over the shelf, so the covers and the
+   A-Z strip still fit */
+#shelf.short #sh-hint{display:none}
+#shelf.short .sh-fill{flex:0 0 4px}
+#shelf.short .sh-cap{position:absolute;left:0;right:0;bottom:46px;height:auto;padding:6px 18px;background:rgba(5,9,10,.78)}
+#shelf.short #sh-album{font-size:17px}#shelf.short #sh-artist{font-size:14px;margin-top:2px}
+#shelf.short .sh-now{position:absolute;right:16px;bottom:50px;height:auto}
+/* a phone held upright: the shelf stands on end; the name and the lamp go over it */
+#shelf.vert .sh-fill{flex:0 0 0}
+#shelf.vert .sh-cap{position:absolute;left:0;right:0;bottom:60px;height:auto;padding:8px 18px 10px;background:rgba(5,9,10,.82);z-index:1500}
+#shelf.vert .sh-now{position:absolute;left:0;right:0;top:62px;height:auto}
+#shelf.vert #sh-hint{bottom:6px;z-index:1500;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;padding:4px 10px;border-radius:4px;background:rgba(5,9,10,.85)}
+#shelf.vert .sh-now{z-index:1500}
+.sh-c.go{box-shadow:0 0 0 3px var(--lamp),0 0 34px rgba(255,173,43,.6),0 18px 40px rgba(0,0,0,.65)}
+.sh-cap{height:76px;flex:none;text-align:center;padding:0 18px;font-family:Doto,monospace;transition:opacity .25s;opacity:0;pointer-events:none}
+.sh-cap.on{opacity:1}
+#sh-album{font-weight:700;font-size:21px;text-shadow:0 0 8px var(--vfd-glow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sh-artist{font-weight:500;font-size:16px;color:var(--vfd-mid);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh-now{height:20px;flex:none;display:flex;justify-content:center;align-items:center;gap:7px;font-family:Barlow,sans-serif;font-weight:600;
+  font-size:11px;letter-spacing:1.8px;color:var(--lamp);opacity:0;transition:opacity .25s}
+.sh-now.on{opacity:1}
+.sh-now i{width:6px;height:6px;border-radius:50%;background:var(--lamp);box-shadow:0 0 7px var(--lamp)}
+#sh-az{position:relative;display:flex;flex:none;margin:6px 10px 0;padding:0 2px 6px;padding-bottom:max(8px,env(safe-area-inset-bottom));touch-action:none;cursor:pointer}
+#sh-az span{flex:1;text-align:center;font-family:Barlow,sans-serif;font-weight:600;font-size:12px;line-height:26px;color:var(--vfd-mid)}
+#sh-az span.off{color:#26413b}
+#sh-az span.on{color:var(--vfd);text-shadow:0 0 6px var(--vfd-glow)}
+#sh-bubble{position:absolute;bottom:130px;left:50%;transform:translateX(-50%);width:76px;height:76px;border-radius:8px;display:none;
+  align-items:center;justify-content:center;background:rgba(5,9,10,.85);box-shadow:0 0 0 1px rgba(126,240,214,.25);
+  font-family:Doto,monospace;font-weight:700;font-size:44px;text-shadow:0 0 10px var(--vfd-glow);pointer-events:none;z-index:2000}
+#sh-bubble.on{display:flex}
+#sh-msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;
+  font-family:Doto,monospace;font-weight:700;font-size:19px;line-height:1.4;text-shadow:0 0 8px var(--vfd-glow)}
+#sh-msg small{display:block;font-family:Barlow,sans-serif;font-weight:500;font-size:14px;color:var(--vfd-mid);text-shadow:none;margin-top:10px}
+#sh-msg.on{display:flex}
+#sh-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-family:Barlow,sans-serif;font-size:13px;color:var(--vfd-mid);
+  pointer-events:none;transition:opacity .6s}
+#sh-hint.gone{opacity:0}
+@media(min-width:960px){.sh-cap{height:90px}#sh-album{font-size:25px}#sh-artist{font-size:18px}}
+
+/* ---- black brushed aluminium (step 55): the same panel, anodised black; light engraving */
+html[data-finish=black]{
+  --alu:#2a2d31;--alu-hi:#43474d;--alu-lo:#111316;--alu-key:#35393e;
+  --engrave:#d2d6da;--engrave-soft:#8f969d;
+}
+html[data-finish=black] body,html[data-finish=black] .sheet{
+  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,rgba(0,0,0,.16) 1px 3px)}
+html[data-finish=black] .engr{text-shadow:0 -1px 0 rgba(0,0,0,.75)}
+html[data-finish=black] .key{background:linear-gradient(#4a4e54,#2c2f34);color:#dfe2e5;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 0 #0d0f11,0 3px 6px rgba(0,0,0,.55)}
+html[data-finish=black] .key:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 #0d0f11,0 1px 2px rgba(0,0,0,.5)}
+html[data-finish=black] .key:disabled{color:#7d8389}
+html[data-finish=black] .sources button{background:linear-gradient(#44484e,#2b2e33);color:#d2d6da;border-right-color:#141619}
+html[data-finish=black] .sources button.on,html[data-finish=black] .sheet .key.go,
+html[data-finish=black] .eqtabs .key.sel,html[data-finish=black] .memkeys .key.sel,html[data-finish=black] .fltkeys .key.sel{
+  background:linear-gradient(#14181b,#0b0e10);color:var(--vfd);text-shadow:0 0 6px var(--vfd-glow);
+  box-shadow:inset 0 0 0 1px rgba(126,240,214,.18),0 2px 0 #0d0f11,0 3px 6px rgba(0,0,0,.55)}
+html[data-finish=black] #list li,html[data-finish=black] #net-list li,html[data-finish=black] #bp-list li,html[data-finish=black] .sheet .sect{
+  border-top-color:rgba(0,0,0,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-finish=black] #list li:last-child,html[data-finish=black] #net-list li:last-child{border-bottom-color:rgba(0,0,0,.55)}
+html[data-finish=black] #list .nm,html[data-finish=black] #net-list .nm{color:#d6dadd}
+html[data-finish=black] #list li.now .nm,html[data-finish=black] #net-list li.now .nm{color:#fff}
+html[data-finish=black] .sheet .err,html[data-finish=black] .sheet .warn{color:#ff8a7a}
+html[data-finish=black] .veil{background:rgba(0,0,0,.55)}
+html[data-finish=black] .sheet{box-shadow:0 -4px 18px rgba(0,0,0,.6)}
+html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
+</style>
+</head>
+<body>
+<svg style="display:none">
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><path d="M3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8c0-1.11-.89-2-2-2H8.3l8.26-3.34L15.88 1 3.24 6.15zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8h-2v-2h-2v2H4V8h16v4z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><path d="M20 13H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1zM7 19a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM20 3H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1zM7 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="m1 9 2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8 3 3 3-3a4.24 4.24 0 0 0-6 0zm-4-4 2 2a7.07 7.07 0 0 1 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></symbol>
+<symbol id="i-albums" viewBox="0 0 24 24"><path d="M20 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 5h-3v5.5a2.5 2.5 0 1 1-2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14a2 2 0 0 0 2 2h14v-2H4V6z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></symbol>
+</svg>
+<header><span class="brand engr" id="brand">Music Only</span><span class="hdr"><button class="key" id="albkey" aria-label="Albums: flick through the covers"><svg><use href="#i-albums"/></svg>Albums</button><button class="key" id="setkey" aria-label="Settings" title="Settings"><svg><use href="#i-gear"/></svg></button><span id="lamp" title="Not connected"></span></span></header>
+<main>
+<section id="panel" aria-label="Now playing">
+  <div class="cover"><img id="art" alt="Cover"><div id="noart">no cover</div></div>
+  <div class="win">
+    <div class="legends"><button type="button" class="legend xf" id="xf-leg" hidden aria-label="Headphone crossfeed is on: open its setting">CROSSFEED</button><button type="button" class="legend" id="bp" aria-label="Bit-perfect check">BIT-PERFECT</button></div>
+    <div id="title" class="glow">&nbsp;</div>
+    <div id="artist" class="glow"></div>
+    <div id="album"></div>
+    <div class="row"><span id="fmt"></span><span id="time"></span></div>
+    <div class="lockable" id="barbox"><input type="range" class="seek" id="bar" min="0" max="1" value="0" step="1" aria-label="Position in the track"><div class="guard"></div><span class="tip">Slide to move in the track</span></div>
+    <div class="dacrow"><span id="dacl"></span><span id="dacw"></span></div>
+  </div>
+  <div class="transport">
+    <button class="key" id="prev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+    <button class="key" id="play" aria-label="Play or pause"><svg><use id="playic" href="#i-play"/></svg></button>
+    <button class="key" id="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+  </div>
+  <div class="modes">
+    <div class="mode" id="m-shuf"><span class="led"></span><button class="key" id="shuf">Shuffle</button></div>
+    <div class="mode" id="m-rep"><span class="led"></span><button class="key" id="rep">Repeat</button></div>
+    <div class="mode" id="m-fav"><span class="led"></span><button class="key" id="fav">Favourite</button></div>
+    <div class="mode" id="m-sleep"><span class="led"></span><button class="key" id="sleep">Sleep</button></div>
+  </div>
+  <div class="volume">
+    <div class="volhead">
+      <div class="volread" id="voldb">&nbsp;</div>
+      <button class="key" id="mutekey"><span class="led"></span>Mute</button>
+    </div>
+    <div class="fader lockable" id="volbox"><input type="range" id="vol" min="-80" max="0" step="0.5" value="-20" aria-label="Volume in decibels"><div class="guard"></div><span class="tip">Slide to set the volume</span></div>
+    <div class="scale engr" id="scale"></div>
+    <div id="volnote" class="engr"></div>
+  </div>
+</section>
+<section id="lib" aria-label="Library">
+  <div class="sources" id="tabs">
+    <button data-uri="/sdcard">SD card</button><button data-uri="/usb">USB</button><button data-uri="upnp">Servers</button><button data-uri="radio">Radio</button><button data-uri="playlists">Playlists</button>
+  </div>
+  <div class="crumb"><button class="key" id="back" aria-label="Back" hidden><svg><use href="#i-back"/></svg></button><span id="where" class="engr"></span></div>
+  <ul id="list"></ul>
+</section>
+<section id="snd" aria-label="Sound settings">
+  <div class="qs-h engr"><span>Room correction</span></div>
+  <div class="qs-s" id="qs-eq-1">&nbsp;</div>
+  <div class="eqtabs" id="qs-eq"><button class="key" data-on="0">Off</button><button class="key" data-on="1">On</button></div>
+  <div class="memkeys" id="qs-mems"></div>
+  <div class="qs-sep"></div>
+  <div class="qs-h engr"><span>Headphone crossfeed</span></div>
+  <div class="qs-s" id="qs-xf-1">&nbsp;</div>
+  <div class="eqtabs" id="qs-xf"><button class="key" data-l="off">Off</button><button class="key" data-l="light">Light</button><button class="key" data-l="medium">Medium</button><button class="key" data-l="strong">Strong</button></div>
+  <div class="qs-sep"></div>
+  <div class="qs-h engr"><span>Level normalisation</span></div>
+  <div class="qs-s" id="qs-lv-1">&nbsp;</div>
+  <div class="eqtabs" id="qs-lv"><button class="key" data-m="off">Off</button><button class="key" data-m="track">Track</button><button class="key" data-m="album">Album</button><button class="key" data-m="auto">Auto</button></div>
+  <div class="qs-sep"></div>
+  <div class="qs-h engr"><span>DAC filter</span></div>
+  <div class="qs-s" id="qs-flt-1">&nbsp;</div>
+  <div class="fltkeys" id="qs-flt"><button class="key" data-f="1">Linear fast</button><button class="key" data-f="2">Linear slow</button><button class="key" data-f="3">Min. fast</button><button class="key" data-f="4">Min. slow</button><button class="key" data-f="5">Apodizing</button><button class="key" data-f="7">Hybrid</button><button class="key" data-f="8">Brick-wall</button></div>
+  <div class="qs-more"><button class="key" id="qs-edit">Edit filters…</button><button class="key" id="qs-all">All sound settings…</button></div>
+</section>
+</main>
+
+<div class="veil" id="actions"><div class="sheet">
+  <h2 id="act-title"></h2>
+  <div class="keys" id="act-keys"></div>
+</div></div>
+
+<div class="veil" id="addst"><form class="sheet" id="st-form" autocomplete="off">
+  <h2>Add a station</h2>
+  <label for="st-name">Name</label>
+  <input id="st-name" maxlength="47" placeholder="Classic FM" required>
+  <label for="st-url">Stream address</label>
+  <input id="st-url" inputmode="url" placeholder="https://..." required>
+  <div class="hint">A stream, or a .pls / .m3u / .m3u8 playlist link.</div>
+  <label for="st-folder">Folder</label>
+  <input id="st-folder" list="st-folders" placeholder="Top level">
+  <datalist id="st-folders"></datalist>
+  <div class="hint">Put a / between folders for one inside another, such as UK/BBC.</div>
+  <div class="err" id="st-err"></div>
+  <div class="row2"><button type="button" class="key" id="st-cancel">Cancel</button><button type="submit" class="key go" id="st-save">Save station</button></div>
+</form></div>
+
+<div class="veil" id="bpst"><div class="sheet">
+  <h2>Bit-perfect check</h2>
+  <div class="upwin"><div id="bp-1">&nbsp;</div><div class="f2" id="bp-2">&nbsp;</div></div>
+  <div class="hint" id="bp-note"></div>
+  <div class="hint" id="bp-last"></div>
+  <div class="sect" id="bp-fsect" hidden>Tracks that failed the check</div>
+  <ul id="bp-list"></ul>
+  <div class="keys" style="margin-top:12px"><button class="key" id="bp-clear" hidden>Forget this list</button></div>
+  <div class="row2"><button class="key" id="bp-close">Close</button></div>
+</div></div>
+<div class="veil" id="upst"><div class="sheet">
+  <h2>Add music to this folder</h2>
+  <div class="hint" id="up-where"></div>
+  <div class="hint" id="up-room"></div>
+  <div class="keys" style="margin-top:14px">
+    <button class="key go" id="up-pickdir">Choose a folder…</button>
+    <button class="key" id="up-pickfiles">Choose files…</button>
+  </div>
+  <label class="check"><input type="checkbox" id="up-replace"> Replace files that are already there</label>
+  <div class="hint" id="up-drag">You can also drag folders from your computer onto the list.</div>
+  <div class="row2"><button class="key" id="up-close">Close</button></div>
+  <input type="file" id="up-dir" webkitdirectory multiple hidden>
+  <input type="file" id="up-files" multiple hidden>
+</div></div>
+
+<div class="veil" id="upgo"><div class="sheet">
+  <h2>Uploading</h2>
+  <div class="upwin"><div id="ug-count">&nbsp;</div><div class="f" id="ug-file">&nbsp;</div><div class="upbar"><i id="ug-bar"></i></div>
+    <div class="row" style="display:flex;justify-content:space-between;margin-top:8px;font-size:14px"><span id="ug-mb"></span><span id="ug-rate"></span></div></div>
+  <div class="hint" style="margin-top:10px">Music keeps playing. Leave this page open until it finishes.</div>
+  <div class="row2"><button class="key" id="ug-cancel">Stop uploading</button></div>
+</div></div>
+
+<div class="veil" id="setst"><div class="sheet tall">
+  <h2 id="set-title">Settings</h2>
+  <div id="set-snd">
+  <div class="sect">Headphone crossfeed</div>
+  <div class="upwin"><div id="xf-1">&nbsp;</div><div class="f2" id="xf-2">&nbsp;</div></div>
+  <div class="eqtabs" id="xf-keys"><button class="key" data-l="off">Off</button><button class="key" data-l="light">Light</button><button class="key" data-l="medium">Medium</button><button class="key" data-l="strong">Strong</button></div>
+  <div class="hint">For headphones: a little of each channel, softened, is blended into the other, as happens naturally with speakers. Old recordings with instruments hard left or right become far less tiring. <b>Light</b>, <b>Medium</b> and <b>Strong</b> are the classic Jan Meier, Chu Moy and bs2b settings. Turn it off for speakers. While it's on, the music isn't bit-perfect.</div>
+  <div class="sect">Room correction</div>
+  <div class="upwin"><div id="eq-1">&nbsp;</div><div class="f2" id="eq-2">&nbsp;</div></div>
+  <label class="check"><input type="checkbox" id="eq-on"> Room correction on</label>
+  <div class="hint" id="eq-note">Filters made with Room EQ Wizard (or typed in) to even out how your room sounds. While it's on, the music isn't bit-perfect.</div>
+  <div class="keys" style="margin-top:12px"><button class="key" id="eq-edit">Edit the filters…</button></div>
+  <div class="memkeys" id="eq-mems"></div>
+  <div class="hint" id="eq-memnote"></div>
+  <div class="sect">Level normalisation</div>
+  <div class="upwin"><div id="lv-1">&nbsp;</div><div class="f2" id="lv-2">&nbsp;</div></div>
+  <div class="eqtabs" id="lv-keys"><button class="key" data-m="off">Off</button><button class="key" data-m="track">Track</button><button class="key" data-m="album">Album</button><button class="key" data-m="auto">Auto</button></div>
+  <div class="normrow"><label for="lv-pre" style="margin:0">Preamp for tagged files, dB</label><input type="text" id="lv-pre" inputmode="decimal" autocomplete="off"></div>
+  <div class="normrow"><label for="lv-unt" style="margin:0">Untagged files, dB</label><input type="text" id="lv-unt" inputmode="decimal" autocomplete="off"></div>
+  <div class="hint" id="lv-note">Plays tracks at an even loudness, from the ReplayGain tags your tagger wrote (foobar2000, dBpoweramp, Picard, metaflac). <b>Track</b>: every track the same loudness. <b>Album</b>: albums the same loudness, quiet songs stay quiet. <b>Auto</b>: album while an album plays in order, track while shuffling. A track is never raised past its peak, so it can't clip. Radio is left alone. While it changes the level, the music isn't bit-perfect.</div>
+  <div class="sect">DAC</div>
+  <div class="upwin"><div id="dac-1">&nbsp;</div><div class="f2" id="dac-2">&nbsp;</div><div class="f2" id="dac-3">&nbsp;</div></div>
+  <div class="hint" id="dac-note"></div>
+  <div class="eqtabs" id="out-keys"><button class="key" id="out-usb">USB DAC</button><button class="key" id="out-i2s">I2S DAC (header)</button></div>
+  <div class="hint" id="out-note">&nbsp;</div>
+  <div id="flt" hidden>
+    <div class="hint" style="margin-top:14px"><b>Digital filter</b> in the Tone2's DAC chip</div>
+    <div class="fltkeys" id="flt-keys"><button class="key" data-f="1">Linear fast</button><button class="key" data-f="2">Linear slow</button><button class="key" data-f="3">Min. fast</button><button class="key" data-f="4">Min. slow</button><button class="key" data-f="5">Apodizing</button><button class="key" data-f="7">Hybrid</button><button class="key" data-f="8">Brick-wall</button></div>
+    <div class="hint" id="flt-note">&nbsp;</div>
+  </div>
+  </div>
+  <div id="set-sys" hidden>
+  <div class="sect">Name</div>
+  <div class="upwin"><div id="nm-1">&nbsp;</div><div class="f2" id="nm-2">&nbsp;</div></div>
+  <div class="hint" id="nm-note"></div>
+  <div class="keys" style="margin-top:12px"><button class="key" id="nm-edit">Rename…</button></div>
+  <div class="sect">Album covers</div>
+  <div class="upwin"><div id="mb-1">&nbsp;</div><div class="f2" id="mb-2">&nbsp;</div></div>
+  <div class="mbrow"><input type="text" id="mb-in" maxlength="95" autocomplete="off" spellcheck="false" inputmode="email" placeholder="you@example.com" aria-label="Contact for MusicBrainz"><button class="key" id="mb-save">Save</button></div>
+  <div class="hint">When a folder has no cover picture, the player looks the album up on MusicBrainz and fetches its cover from the Cover Art Archive. MusicBrainz asks every player to give a way to reach its owner: an email or web address. It's sent only to MusicBrainz, with each lookup. No account or password is needed. Empty the box and Save to remove it.</div>
+  <div class="sect">Finish</div>
+  <div class="eqtabs" id="fin-keys"><button class="key" data-f="silver">Silver</button><button class="key" data-f="black">Black</button></div>
+  <div class="hint">How this page looks: silver or black brushed aluminium. Remembered by this browser.</div>
+  <div class="sect" id="net-sect">Wi-Fi</div>
+  <div class="upwin"><div id="net-1">&nbsp;</div><div class="f2" id="net-2">&nbsp;</div></div>
+  <div class="hint" id="net-note"></div>
+  <div class="keys" style="margin-top:12px"><button class="key" id="net-find">Find networks</button></div>
+  <ul id="net-list"></ul>
+  <div class="keys"><button class="key" id="net-forget" hidden>Forget the saved network</button></div>
+  <div class="sect">Firmware</div>
+  <div class="upwin"><div id="fw-1">&nbsp;</div><div class="f2" id="fw-2">&nbsp;</div></div>
+  <div class="hint" id="fw-note"></div>
+  <div class="keys" style="margin-top:12px">
+    <button class="key go" id="fw-pick" disabled>Install an update…</button>
+    <button class="key" id="fw-prev" hidden>Go back to the previous version</button>
+    <button class="key" id="fw-reboot">Restart the player</button>
+  </div>
+  <input type="file" id="fw-file" accept=".bin" hidden>
+  <div class="sect">Memory</div>
+  <div class="upwin"><div id="mem-1">&nbsp;</div><div class="f2" id="mem-2" style="white-space:pre-line">&nbsp;</div></div>
+  <div class="sect">About</div>
+  <div class="upwin"><div id="ab-1">Music Only</div><div class="f2" id="ab-2">Copyright 2026 S. Rae · Apache License 2.0</div></div>
+  <div class="hint">Free, open-source software: you may use, change and share it under the Apache License 2.0, keeping its copyright and credits.</div>
+  <div class="hint ab-cred"><b>With thanks to</b><br>
+    ESP-IDF, esp-hosted, mDNS and USB components by Espressif Systems (Apache 2.0)<br>
+    Espressif audio decoders, esp_audio_codec (for Espressif chips only)<br>
+    dr_flac by David Reid (public domain)<br>
+    stb_image by Sean Barrett (public domain)<br>
+    LodePNG by Lode Vandevenne (zlib licence)<br>
+    Tiny JPEG Encoder by Sergio Gonzalez (public domain)<br>
+    Barlow and Doto typefaces by their project authors (SIL Open Font Licence)<br>
+    Album details from MusicBrainz, covers from the Cover Art Archive</div>
+  <div class="row2"><button class="key" id="ab-lic">Read the licence</button></div>
+  <div class="hint" style="margin-top:16px">There's no password on these settings: anyone on the same network as the player can use them.</div>
+  </div>
+  <div class="row2" style="margin-top:14px"><button class="key" id="set-more">Player setup…</button><button class="key" id="set-back" hidden>‹ Back</button><button class="key" id="set-close">Close</button></div>
+</div></div>
+
+<div class="veil" id="eqst"><div class="sheet tall">
+  <h2>Room correction</h2>
+  <canvas id="eq-plot" width="484" height="190"></canvas>
+  <div class="hint" id="eq-peak">&nbsp;</div>
+  <label class="check"><input type="checkbox" id="eq-same"> The same filters for both speakers</label>
+  <div class="eqtabs" id="eq-tabs" hidden><button class="key" id="eq-tl">Left</button><button class="key" id="eq-tr">Right</button></div>
+  <div class="eqhead"><span></span><span>Type</span><span>Hz</span><span>dB</span><span>Q</span><span></span></div>
+  <div id="eq-rows"></div>
+  <div class="keys"><button class="key" id="eq-add">Add a filter</button></div>
+  <div class="eqpre"><label for="eq-pre" style="margin:0">Preamp, dB</label><input type="text" id="eq-pre" inputmode="decimal" autocomplete="off"></div>
+  <label class="check"><input type="checkbox" id="eq-auto"> Set the preamp automatically</label>
+  <div class="hint" id="eq-prehint">&nbsp;</div>
+  <div class="sect">Import</div>
+  <div class="hint">From Room EQ Wizard: EQ → choose the <b>Generic</b> equaliser → File → Export → <b>Filter settings as text</b>. Equalizer APO files work too.</div>
+  <div class="keys" style="margin-top:10px"><button class="key" id="eq-file">Open a filter file…</button><button class="key" id="eq-paste">Paste filter text…</button></div>
+  <div class="eqpaste" id="eq-pastebox" hidden>
+    <textarea id="eq-text" spellcheck="false" placeholder="Filter 1: ON PK Fc 63.0 Hz Gain -6.5 dB Q 4.000"></textarea>
+    <div class="keys" style="margin-top:8px"><button class="key" id="eq-read">Read these filters</button></div>
+  </div>
+  <input type="file" id="eq-fin" accept=".txt,.cfg,text/plain" hidden>
+  <div class="hint" id="eq-imp">&nbsp;</div>
+  <div class="sect">Memories</div>
+  <div class="hint">Name a slot and press <b>Save</b>: the filters above are kept there (and put in use). <b>Use</b> switches to a memory. Memories are kept on the player itself.</div>
+  <div id="eq-memrows" style="margin-top:10px"></div>
+  <div class="err" id="eq-err"></div>
+  <div class="row2"><button class="key" id="eq-cancel">Cancel</button><button class="key go" id="eq-save">Save</button></div>
+</div></div>
+
+<div class="veil" id="pwst"><form class="sheet" id="pw-form" autocomplete="off">
+  <h2 id="pw-title">Join</h2>
+  <label for="pw-in">Password</label>
+  <input id="pw-in" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64">
+  <label class="check"><input type="checkbox" id="pw-show"> Show the password</label>
+  <div class="hint" id="pw-hint"></div>
+  <div class="err" id="pw-err"></div>
+  <div class="row2"><button type="button" class="key" id="pw-cancel">Cancel</button><button type="submit" class="key go">Join</button></div>
+</form></div>
+
+<div class="veil" id="nmst"><form class="sheet" id="nm-form" autocomplete="off">
+  <h2>Rename the player</h2>
+  <label for="nm-in">Name</label>
+  <input id="nm-in" type="text" autocomplete="off" spellcheck="false" maxlength="32" placeholder="Music Only">
+  <div class="hint" id="nm-host">&nbsp;</div>
+  <div class="err" id="nm-err"></div>
+  <div class="row2"><button type="button" class="key" id="nm-cancel">Cancel</button><button type="submit" class="key go">Save</button></div>
+</form></div>
+
+<div class="veil" id="movest"><div class="sheet">
+  <h2 id="mv-title"></h2>
+  <div class="upwin"><div id="mv-stat">&nbsp;</div></div>
+  <div class="err" id="mv-err"></div>
+  <div class="hint" id="mv-hint"></div>
+  <div class="row2"><button class="key" id="mv-close">Close</button></div>
+</div></div>
+
+<div class="veil" id="fwgo"><div class="sheet">
+  <h2 id="fg-title">Installing</h2>
+  <div class="upwin"><div id="fg-stat">&nbsp;</div><div class="f" id="fg-file">&nbsp;</div><div class="upbar" id="fg-barw"><i id="fg-bar"></i></div>
+    <div class="row" style="display:flex;justify-content:space-between;margin-top:8px;font-size:14px"><span id="fg-mb"></span><span id="fg-rate"></span></div></div>
+  <div class="err" id="fg-err"></div>
+  <div class="hint" id="fg-hint"></div>
+  <div class="row2"><button class="key" id="fg-btn">Stop</button></div>
+</div></div>
+
+<div id="shelf" role="dialog" aria-label="Albums">
+  <div class="sh-top"><button class="key" id="sh-close" aria-label="Close the albums"><svg><use href="#i-back"/></svg>Back</button>
+    <span class="sh-name">Albums</span><span id="sh-count"></span>
+    <button class="key" id="sh-again" aria-label="Look for new albums (hold: make the covers again)" title="Look for new albums (hold: make the covers again)"><svg><use href="#i-again"/></svg></button></div>
+  <div class="sh-fill"></div>
+  <div id="sh-stage" tabindex="0" aria-label="Album covers: arrow keys to move, Enter to play">
+    <div id="sh-msg"></div><div id="sh-hint">Swipe to flick · tap for the name · double-tap to play</div>
+  </div>
+  <div class="sh-now" id="sh-now"><i></i>NOW PLAYING</div>
+  <div class="sh-cap" id="sh-cap"><div id="sh-album"></div><div id="sh-artist"></div></div>
+  <div class="sh-fill"></div>
+  <div id="sh-az" aria-label="Jump to a letter"></div>
+  <div id="sh-bubble"></div>
+</div>
+
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let lastErr="",S={},tab="/sdcard",cur="",prev="",items=[],dragBar=false,dragVol=false,volTimer=0,volSent=0,lastArt="",scrolls={},scaleKey="";
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2800)}
+async function api(path,body){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),body?15000:6000);
+  try{
+    const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"musiconly"},body:JSON.stringify(body),signal:c.signal}:{signal:c.signal});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||("The board answered "+r.status));
+    return j;
+  }finally{clearTimeout(t)}
+}
+const cmd=q=>api("/api/v1/commands/?cmd="+q).catch(e=>toast(e.message));
+const mmss=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(x).padStart(2,"0")};
+const db=v=>(v<0?"−":"")+Math.abs(v).toFixed(1)+" dB";
+function fill(r){const p=r.max>r.min?(r.value-r.min)/(r.max-r.min)*100:0;r.style.setProperty("--p",p+"%")}
+function lamp(id,on){$(id).classList.toggle("on",!!on)}
+
+/* ---- now playing */
+/* step 44g: the music moved on to another album or folder (Play on, the next disc): if the list shows where it
+ * was, it follows. A folder for the card's tracks, the album's own address for a server's. */
+const dirOf=u=>u&&u.startsWith("/")?u.slice(0,u.lastIndexOf("/")):"";
+const lastSeg=u=>(u||"").split("/").pop();
+function listFollow(o,s){
+  if(!o||!o.uri||!s.uri||o.uri===s.uri||s.stream||!cur)return;
+  const local=/^\/(sdcard|usb)\//.test(s.uri);
+  const to=local?dirOf(s.uri):s.albumUri||"";
+  const was=/^\/(sdcard|usb)\//.test(o.uri)?dirOf(o.uri):o.albumUri||"";
+  if(!to||!was||to===was||cur===to)return;
+  const here=cur===was||cur===o.albumUri||(cur.startsWith("upnp/")&&o.albumUri&&lastSeg(cur)===lastSeg(o.albumUri));
+  if(here)open(to);
+}
+function show(s){
+  const old=S;S=s;
+  listFollow(old,s);
+  const l=$("lamp");l.className="ok";l.title="Connected";
+  $("playic").setAttribute("href",s.status==="play"?"#i-pause":"#i-play");
+  const resumable=s.status==="stop"&&s.title&&!s.uri;
+  $("title").textContent=resumable?"Ready to carry on":s.title||(s.status==="stop"?"Nothing playing":"");
+  $("artist").textContent=resumable?s.title:(s.artist||"");
+  $("album").textContent=resumable?"Press play to continue":(s.album||"");
+  let f="";
+  if(s.trackType){
+    f=s.trackType.toUpperCase();
+    if(s.lossless&&s.bitdepth)f+=" "+parseInt(s.bitdepth)+"/"+(s.samplerate||"").replace(" kHz","");
+    else if(s.bitrate)f+=" "+s.bitrate.replace(" kbps","k");
+  }
+  if(!s.stream&&s.count&&s.uri)f+=(f?"   ":"")+(s.position+1)+" of "+s.count;
+  $("fmt").textContent=f;
+  $("time").textContent=s.stream?"live "+mmss((s.seek||0)/1000):s.uri?mmss((s.seek||0)/1000)+" / "+mmss(s.duration||0):"";
+  document.title=s.title&&!resumable?s.title+" – "+PNAME:PNAME;
+  showDacLine(s);
+  showXfLeg(s);
+  showBp(s);
+  const bar=$("bar");
+  bar.disabled=!s.canSeek;
+  if(!dragBar){bar.max=Math.max(1,s.duration||1);bar.value=Math.floor((s.seek||0)/1000);fill(bar)}
+  lamp("m-shuf",s.random);
+  const rp=s.playOn?3:s.repeatSingle?2:s.repeat?1:0;   /* Repeat's 4th setting: Play on (step 44) */
+  lamp("m-rep",rp);$("rep").textContent=rp==3?"Play on":rp==2?"Repeat one":rp==1?"Repeat all":"Repeat";
+  $("m-fav").hidden=(s.fav===null||s.fav===undefined);lamp("m-fav",s.fav);
+  $("fav").textContent=s.stream?"Keep song":"Favourite";
+  lamp("m-sleep",s.sleep>0);$("sleep").textContent=s.sleep>0?"Sleep "+s.sleep+"m":"Sleep";
+  showVol(s);
+  if(s.error!==lastErr){lastErr=s.error;if(s.error)toast(s.error)}   /* the player's own messages, as on the screen */
+  if(s.albumart!==lastArt){lastArt=s.albumart;loadArt(s.albumart)}
+  mark();
+}
+function showVol(s){
+  const v=$("vol"),lo=Math.max(s.volMin,-80),hi=s.volMax;
+  if(!dragVol&&Date.now()-volSent>1500){v.min=lo;v.max=hi;v.step=Math.max(.5,s.volStep||.5);v.value=s.volDb}
+  const st=s.volSteps||0,key=lo+"/"+hi+"/"+st;           /* volSteps (step 52): the Tone2's own steps, not dB */
+  if(key!==scaleKey){                                    /* engrave the marks for this DAC's range */
+    scaleKey=key;const sc=$("scale");sc.innerHTML="";
+    /* the Tone2's steps shown 0..32 (step 55c): its first step is silent, so it counts as 0 */
+    const marks=st?[0,8,16,24,32].map(n=>[n+1-st,String(n)]):[-80,-60,-40,-30,-20,-10,0].map(m=>[m,m?String(m).replace("-","−"):"0"]);
+    marks.filter(([m])=>m>=lo&&m<=hi).forEach(([m,t])=>{const e=document.createElement("span");
+      e.style.left=((m-lo)/(hi-lo)*100)+"%";e.textContent=t;sc.appendChild(e)});
+  }
+  $("voldb").innerHTML="";
+  const now=dragVol?+v.value:s.volDb;
+  const shown=Math.round(now+st)-1;                      /* Tone2 step 1..33 shown as 0..32 */
+  $("voldb").append(s.mute?"Muted":st?(shown<=0?"Silent (0 of "+(st-1)+")":"Step "+shown+" of "+(st-1)):db(now));
+  const sm=document.createElement("small");sm.textContent=!s.dac?"no DAC":st?"Tone2 volume":s.volHw?"DAC volume":"digital";$("voldb").append(sm);
+  lamp("mutekey",s.mute);
+  $("volnote").textContent=!s.dac?"No DAC connected.":st?"Set by the Tone2's own volume control (0 to "+(st-1)+", over the serial link), so the audio stays bit-perfect.":
+    s.volHw?"Set by the DAC's own control, so the audio stays bit-perfect.":"This DAC has no volume control, so it's set digitally (bit-perfect at 0 dB).";
+}
+/* ---- the bit-perfect check (the legend in the display, and its sheet) */
+const BPL={verified:["BIT-PERFECT","on"],checking:["CHECKING","half"],failed:["CHECK FAILED","bad"],altered:["NOT BIT-PERFECT","mid"]};
+let bpShown="";
+function showXfLeg(s){                                /* CROSSFEED lit while it's on (step 57b); a tap opens its setting */
+  const on=!!s.xfeed&&s.xfeed!=="off",l=$("xf-leg");l.hidden=!on;
+  if(on)l.title="Headphone crossfeed: "+s.xfeed+". Tap to change.";
+}
+$("xf-leg").onclick=()=>{$("setkey").click();setTimeout(()=>{const e=$("xf-1");if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},350)};
+function showBp(s){
+  const k=s.bitPerfect||"",b=$("bp");if(k===bpShown)return;bpShown=k;
+  const v=BPL[k]||["BIT-PERFECT",""];b.textContent=v[0];b.className="legend "+v[1];
+  b.title=k==="verified"?"Bit-perfect: checked against the files' own fingerprints":k==="checking"?"Checking this track as it plays":
+    k==="failed"?"A track didn't match its fingerprint":k==="altered"?"The player is changing the audio on purpose (volume, room correction, crossfeed or normalisation)":"Not checked";
+}
+const BPH={verified:"\u2713 Bit-perfect",checking:"Checking\u2026",failed:"Check failed",altered:"Not bit-perfect",
+  "":"Not being checked"};
+async function openBp(){
+  veil("bpst",true);$("bp-1").textContent="\u00a0";$("bp-2").textContent="Reading\u2026";
+  let j;try{j=await api("/api/v1/bitperfect")}catch(e){$("bp-2").textContent=e.message;return}
+  const k=S.status==="stop"?"":(S.bitPerfect||"");
+  $("bp-1").textContent=BPH[k]||BPH[""];$("bp-1").style.color=k==="failed"?"var(--lamp)":"";
+  $("bp-2").textContent=j.verified+(j.verified===1?" track":" tracks")+" verified since the player started"+(j.failed?", "+j.failed+" failed":"")+(j.altered?", "+j.altered+" changed on purpose":"");
+  const last=j.last;
+  $("bp-note").textContent=k==="verified"?"The last track was checked against the fingerprint stored in its FLAC file: the DAC received exactly what was recorded, bit for bit. This one is being checked as it plays.":
+    k==="checking"?"This track is being checked as it plays, against the fingerprint stored in its FLAC file. The result comes when it ends.":
+    k==="failed"?(last&&last.title?last.title:"A track")+" didn't match its fingerprint, although the player changed nothing, so the file itself may be damaged (the decoder skips a damaged block without any warning). It's listed below: copying it again from the original should fix it.":
+    k==="altered"?"The player is changing the audio on purpose ("+(last&&last.why?last.why:"digital volume")+"), so it can't be bit-perfect. With room correction off, and a DAC that has its own volume control (or the volume at 0 dB), it would be.":
+    "Only FLAC files with a fingerprint can be checked, played from the start to the end. Radio, MP3 and AAC, and tracks started part-way aren't.";
+  $("bp-last").textContent=last&&last.title?"Last checked: "+last.title+(last.artist?" \u2013 "+last.artist:"")+", "+(last.result==="verified"?"bit-perfect":last.result==="failed"?"failed":"changed by the "+(last.why||"volume"))+", "+ago(last.ago)+".":"";
+  const L=$("bp-list");L.innerHTML="";const fl=j.failedList||[];
+  $("bp-fsect").hidden=!fl.length;$("bp-clear").hidden=!fl.length;
+  fl.forEach(f=>{const li=document.createElement("li");li.textContent=f.title+(f.artist?" \u2013 "+f.artist:"");
+    const d=document.createElement("div");d.className="s";d.textContent=(f.when&&f.when!=="-"?f.when+"   ":"")+f.where;li.appendChild(d);L.appendChild(li)});
+}
+$("bp").onclick=openBp;
+$("bp-close").onclick=()=>veil("bpst",false);
+$("bp-clear").onclick=async()=>{try{await api("/api/v1/bitperfect",{action:"clear"});toast("List cleared");openBp()}catch(e){toast(e.message)}};
+/* the DAC under the track bar: its name, plus a lit warning only after a dropout in the last 15 minutes.
+ * The buffer and the dropout count live in Settings → DAC (step 49). */
+const ago=t=>t<90?"just now":t<3600?Math.round(t/60)+" min ago":Math.round(t/3600)+" h ago";
+function showDacLine(s){
+  const l=$("dacl"),w=$("dacw"),w3=$("dac-3");
+  const recent=s.dac&&s.dacDrops>0&&s.dacLastDrop>=0&&s.dacLastDrop<900;   /* one in the last 15 minutes: lit */
+  w3.textContent=!s.dac?"\u00a0":(s.uri&&s.buffer?"Buffer "+(s.buffer/1000).toFixed(1)+" s · ":"")+
+    (s.dacDrops||0)+(s.dacDrops===1?" dropout":" dropouts")+(recent?" ("+ago(s.dacLastDrop)+")":"");
+  w3.className="f2"+(recent?" warn":"");
+  if(!s.dac){l.textContent="No DAC connected";l.className="none";w.textContent="";return}
+  l.className="";l.textContent="DAC  "+(s.dacName||"connected");
+  w.textContent=recent?"dropout "+ago(s.dacLastDrop):"";
+  w.className=recent?"warn":"";
+}
+/* the cover: fetched once per change; an answer for an older change is thrown away */
+let artSeq=0,artUrl="";
+async function loadArt(u){
+  const seq=++artSeq,img=$("art");
+  try{
+    const r=await fetch(u,{cache:"no-store"});
+    if(!r.ok)throw 0;
+    const b=await r.blob();
+    if(seq!==artSeq)return;
+    if(artUrl)URL.revokeObjectURL(artUrl);
+    artUrl=URL.createObjectURL(b);img.src=artUrl;img.classList.add("on");$("noart").style.display="none";
+  }catch(e){
+    if(seq!==artSeq)return;
+    img.classList.remove("on");img.removeAttribute("src");$("noart").style.display="";
+    if(e!==0)lastArt="";
+  }
+}
+let uploading=false;                                  /* the board's web server is busy with the upload */
+async function poll(){
+  if(uploading){setTimeout(poll,1000);return}
+  try{show(await api("/api/v1/getState"))}catch(e){const l=$("lamp");l.className="";l.title="Not connected"}
+  setTimeout(poll,document.hidden?5000:1000);
+}
+const refresh=()=>setTimeout(()=>api("/api/v1/getState").then(show).catch(()=>{}),350);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+
+$("play").onclick=()=>{cmd("toggle");S.status=S.status==="play"?"pause":"play";$("playic").setAttribute("href",S.status==="play"?"#i-pause":"#i-play")};
+$("prev").onclick=()=>{cmd("prev");refresh()};
+$("next").onclick=()=>{cmd("next");refresh()};
+$("shuf").onclick=()=>{lamp("m-shuf",!S.random);cmd("random&value="+!S.random).then(refresh)};
+$("rep").onclick=()=>cmd("repeat").then(refresh);
+$("fav").onclick=()=>{lamp("m-fav",!S.fav);cmd("fav").then(refresh)};
+$("sleep").onclick=()=>cmd("sleep").then(refresh);
+const bar=$("bar");
+bar.addEventListener("input",()=>{dragBar=true;fill(bar);$("time").textContent=mmss(bar.value)+" / "+mmss(S.duration||0)});
+bar.addEventListener("change",()=>{cmd("seek&ms="+bar.value*1000);setTimeout(()=>dragBar=false,1200)});
+/* touch screens: tap a slider, then slide it (see .guard). A scroll that starts on it scrolls the page
+ * (the browser takes it: pointercancel, not pointerup), so only a deliberate tap unlocks it. */
+function lockable(box,input){
+  const g=box.querySelector(".guard");let t=0,x0=0,y0=0,t0=0,tap=false;
+  const relock=ms=>{clearTimeout(t);t=setTimeout(()=>box.classList.remove("open"),ms)};
+  g.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=Date.now();tap=false});
+  g.addEventListener("pointerup",e=>{
+    tap=Math.abs(e.clientX-x0)<=12&&Math.abs(e.clientY-y0)<=12&&Date.now()-t0<=700;
+  });
+  /* unlock on the click, the tap's last event: unlocked any sooner, the mouse events a browser sends
+   * after a tap would land on the slider and move it */
+  g.addEventListener("click",()=>{if(!tap)return;tap=false;box.classList.add("open");relock(4000)});
+  input.addEventListener("input",()=>{if(box.classList.contains("open"))relock(4000)});
+  input.addEventListener("change",()=>{if(box.classList.contains("open"))relock(1500)});
+}
+lockable($("barbox"),bar);lockable($("volbox"),$("vol"));
+const vol=$("vol");
+function sendVol(){volSent=Date.now();cmd("volume&db="+vol.value)}
+vol.addEventListener("input",()=>{dragVol=true;showVol(S);if(!volTimer)volTimer=setTimeout(()=>{volTimer=0;sendVol()},150)});
+vol.addEventListener("change",()=>{clearTimeout(volTimer);volTimer=0;sendVol();dragVol=false});
+$("mutekey").onclick=()=>{lamp("mutekey",!S.mute);cmd("volume&volume="+(S.mute?"unmute":"mute")).then(refresh)};
+
+/* ---- library */
+const ICON={folder:"#i-folder",song:"#i-note",webradio:"#i-radio",radiosong:"#i-radio"};
+function where(u){
+  if(u==="radio")return"Radio";
+  if(u.startsWith("radio/"))return"Radio › "+u.slice(6).split("/").join(" › ");
+  if(u==="playlists")return"Playlists";
+  if(u==="radiosongs")return"Playlists \u203a Saved from the radio";
+  if(u==="mostplayed")return"Playlists \u203a Most played";
+  if(u==="mostplayed/albums")return"Playlists \u203a Most played \u203a Top 20 albums";
+  if(u.startsWith("playlists/"))return"Playlists › "+u.slice(10);
+  if(u.startsWith("upnp"))return"Music servers";
+  const t=u.startsWith("/usb")?"USB drive":"SD card",r=u.replace(/^\/(sdcard|usb)/,"");
+  return r?t+" › "+r.slice(1).split("/").join(" › "):t;
+}
+const wide=()=>window.matchMedia("(min-width:960px)").matches;
+const scrollPos=()=>wide()?$("lib").scrollTop:window.scrollY;
+function msg(t){const L=$("list");L.innerHTML="";const m=document.createElement("li");m.className="msg";m.textContent=t;L.appendChild(m)}
+async function open(u,keep,again){
+  if(cur)scrolls[cur]=scrollPos();
+  msg(u==="upnp"?"Looking for music servers…":"Reading…");
+  $("where").textContent=where(u);
+  try{
+    const j=await api("/api/v1/browse",again?{uri:u,rescan:true}:{uri:u});
+    const nav=j.navigation||{};
+    items=(nav.lists&&nav.lists[0]&&nav.lists[0].items)||[];
+    cur=u;prev=(nav.prev&&nav.prev.uri)||"/";
+    if(nav.where)$("where").textContent=nav.where;   /* music servers: the folder names */
+    ls.set("uri",u);
+  }catch(e){
+    items=[];cur=u;prev="/";$("back").hidden=true;
+    msg(u.startsWith("/usb")?"No USB drive connected. Plug one into the hub, then choose USB again.":
+        u.startsWith("/sdcard")?"No SD card. Insert a FAT32 card, then choose SD card again.":e.message);
+    return;
+  }
+  $("back").hidden=(prev==="/"||u===tab);
+  render();
+  const y=keep?scrolls[u]||0:0,top=$("lib").offsetTop;
+  if(wide())$("lib").scrollTop=y;
+  else if(keep)window.scrollTo(0,y);
+  else if(window.scrollY>top)window.scrollTo(0,top);
+}
+function svgUse(href,cls){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");if(cls)s.classList.add(cls);
+  const u=document.createElementNS("http://www.w3.org/2000/svg","use");u.setAttribute("href",href);s.appendChild(u);return s}
+function row(title,sub,icon){
+  const li=document.createElement("li");
+  const led=document.createElement("span");led.className="led";
+  const nm=document.createElement("button");nm.className="nm";
+  const t=document.createElement("div");t.className="t";t.textContent=title;nm.appendChild(t);
+  if(sub){const s=document.createElement("div");s.className="s";s.textContent=sub;nm.appendChild(s)}
+  li.append(led,svgUse(icon,"ic"),nm);
+  return [li,nm];
+}
+function actKey(icon,label,fn){const b=document.createElement("button");b.className="key act";b.setAttribute("aria-label",label);b.title=label;b.appendChild(svgUse(icon));b.onclick=fn;return b}
+function render(){
+  const L=$("list");L.innerHTML="";
+  if(cur.startsWith("/sdcard")||cur.startsWith("/usb")){
+    const [li,nm]=row("Add music here","Upload albums or tracks from this computer or phone",'#i-plus');
+    li.classList.add("add");nm.onclick=openUpload;L.appendChild(li);
+  }
+  if(cur.startsWith("radio")){
+    const [li,nm]=row("Add a station",cur==="radio"?"Saved in stations.txt on the card":"Saved in this folder",'#i-plus');
+    li.classList.add("add");nm.onclick=()=>openAdd(cur==="radio"?"":cur.slice(6));L.appendChild(li);
+  }
+  if(cur==="upnp"){                                    /* the music servers on the network */
+    const [li,nm]=row("Look for servers again","Takes a few seconds",'#i-again');
+    li.classList.add("add");nm.onclick=()=>open("upnp",false,true);L.appendChild(li);
+    if(!items.length){const m=document.createElement("li");m.className="msg";
+      m.textContent="No music servers found. Check that the server (a NAS, MiniDLNA, Plex, Jellyfin…) is switched on and on the same network, then look again.";
+      L.appendChild(m);return}
+  }
+  if(cur==="radiosongs"&&!items.length){msg("No songs saved yet. While a station plays, press Keep song to save the song you're hearing.");return}
+  if(cur.startsWith("mostplayed")&&!items.length){      /* most played (step 59) */
+    msg(cur==="mostplayed"?"Nothing counted yet. A track counts as played once you've heard half of it, or 4 minutes of it. Radio isn't counted.":
+      "No albums to show yet.");return}
+  if(cur==="mostplayed"){
+    const [li,nm]=row("Play all "+items.filter(x=>x.type==="song").length,"The most played first",'#i-play');
+    li.classList.add("add");nm.onclick=()=>play({uri:"mostplayed/0",type:"song",title:"Most played"},"Playing your most played");L.appendChild(li);
+  }
+  if(!items.length&&(cur.startsWith("/sdcard")||cur.startsWith("/usb")))return;
+  if(!items.length&&!cur.startsWith("radio")){msg(cur==="playlists"?"No playlists yet. Hold the heart on the touchscreen to make one.":"Nothing to play in this folder.");return}
+  items.forEach((it,i)=>{
+    if(it.type==="radiosong"){                           /* saved from the radio: look it up, or let it go */
+      const when=it.saved?new Date(it.saved.replace(" ","T")).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"";
+      const [li,nm]=row(it.title,[it.artist,[it.station,when].filter(Boolean).join(", ")].filter(Boolean).join("   "),"#i-radio");
+      const more=()=>actions(it.title+(it.artist?" \u2013 "+it.artist:""),[
+        ["Search the web",()=>openOutside("https://www.google.com/search?q="+encodeURIComponent((it.artist?it.artist+" ":"")+it.title))],
+        ["Remove from this list",()=>removeSong(it)]]);
+      nm.onclick=more;li.appendChild(actKey("#i-more","More for "+it.title,more));
+      L.appendChild(li);return;
+    }
+    let sub=[it.artist,it.album].filter(Boolean).join(", ");
+    if(it.plays)sub=(sub?sub+"   ":"")+it.plays+(it.plays===1?" play":" plays");   /* most played (step 59) */
+    else if(it.duration)sub=(sub?sub+"   ":"")+mmss(it.duration);
+    const [li,nm]=row((it.rank?it.rank+". ":"")+(it.title||it.name||""),sub,it.server?"#i-server":ICON[it.type]||"#i-note");
+    li.dataset.i=i;
+    if(it.type==="folder"){
+      nm.onclick=()=>open(it.uri);
+      if(!it.server&&it.uri!=="mostplayed/albums")li.appendChild(actKey("#i-play","Play all of "+it.title,()=>play(it,"Playing "+it.title)));
+    }else{
+      nm.onclick=()=>play(it);
+      if(it.type==="song")li.appendChild(actKey("#i-more","More for "+it.title,()=>actions(it.title,[
+        ["Play next",()=>queue(it,true)],["Add to the queue",()=>queue(it,false)]])));
+      if(it.type==="webradio"&&it.custom)li.appendChild(actKey("#i-more","More for "+it.title,()=>actions(it.title,[
+        ["Remove this station",()=>removeStation(it)]])));
+    }
+    L.appendChild(li);
+  });
+  if(cur==="mostplayed"){                              /* start the counts again */
+    const [li,nm]=row("Clear the counts","Start counting again from nothing",'#i-again');
+    li.classList.add("add");nm.onclick=()=>actions("Clear every play count?",[["Clear the counts",clearPlays]],"Keep them");L.appendChild(li);
+  }
+  mark();
+}
+async function clearPlays(){
+  try{await api("/api/v1/plays",{action:"clear"});toast("Play counts cleared");open(cur,true)}catch(e){toast(e.message)}
+}
+function mark(){
+  const u=S.uri||"";
+  document.querySelectorAll("#list li[data-i]").forEach(li=>{const it=items[li.dataset.i];li.classList.toggle("now",!!u&&S.status!=="stop"&&(it.uri===u||it.location===u||(!!S.location&&it.location===S.location)))});
+}
+async function play(it,note){
+  try{await api("/api/v1/replaceAndPlay",{item:{uri:it.uri,type:it.type,title:it.title}});if(note)toast(note);refresh()}
+  catch(e){toast(e.message)}
+}
+async function queue(it,next){
+  try{await api("/api/v1/addToQueue",{uri:it.uri,next:next});toast(next?it.title+" plays next":it.title+" added to the queue")}catch(e){toast(e.message)}
+}
+
+/* ---- sheets */
+function veil(id,on){$(id).classList.toggle("on",on)}
+["actions","addst","upst","setst","pwst","bpst"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)veil(id,false)}));
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;   /* the sheet on top */
+  const top=["actions","pwst","addst","setst","bpst"].find(i=>$(i).classList.contains("on"));if(top)veil(top,false)});
+function actions(title,list,close){
+  $("act-title").textContent=title;const k=$("act-keys");k.innerHTML="";
+  list.concat([[close||"Cancel",null]]).forEach(([label,fn])=>{const b=document.createElement("button");b.className="key";b.textContent=label;
+    b.onclick=()=>{veil("actions",false);if(fn)fn()};k.appendChild(b)});
+  veil("actions",true);
+}
+async function openAdd(folder){
+  $("st-name").value="";$("st-url").value="";$("st-folder").value=folder;$("st-err").textContent="";
+  veil("addst",true);$("st-name").focus();
+  try{const j=await api("/api/v1/stations");const d=$("st-folders");d.innerHTML="";
+    (j.folders||[]).forEach(f=>{const o=document.createElement("option");o.value=f;d.appendChild(o)});
+    if(!j.canSave)$("st-err").textContent="There's no SD card or USB drive to save stations on.";
+  }catch(e){}
+}
+$("st-cancel").onclick=()=>veil("addst",false);
+$("st-form").onsubmit=async e=>{
+  e.preventDefault();
+  const name=$("st-name").value.trim(),url=$("st-url").value.trim(),folder=$("st-folder").value.trim();
+  $("st-err").textContent="";$("st-save").disabled=true;
+  try{
+    const r=await api("/api/v1/stations",{action:"add",name:name,url:url,folder:folder});
+    veil("addst",false);
+    const dest="radio"+(folder?"/"+folder.split("/").map(x=>x.trim()).filter(Boolean).join("/"):"");
+    setTab("radio");await open(dest);
+    if(r.uri)actions(name+" saved",[["Play it now",()=>play({uri:r.uri,type:"webradio",title:name})]],"Not now");
+    else toast(name+" saved");
+  }catch(err){$("st-err").textContent=err.message}
+  finally{$("st-save").disabled=false}
+};
+async function removeSong(it){
+  try{await api("/api/v1/radiosongs",{action:"remove",index:it.index});toast(it.title+" removed");open(cur,true)}catch(e){toast(e.message)}
+}
+async function removeStation(it){
+  try{await api("/api/v1/stations",{action:"remove",uri:it.uri});toast(it.title+" removed");open(cur,true)}catch(e){toast(e.message)}
+}
+
+/* ---- uploading music */
+const mb=b=>(b/1048576).toFixed(b<10485760?1:0)+" MB",gb=b=>(b/1073741824).toFixed(1)+" GB";
+const junk=n=>n.startsWith(".")||/^(thumbs\.db|desktop\.ini)$/i.test(n);
+async function openUpload(){
+  $("up-where").textContent="Into "+where(cur);$("up-room").textContent="";
+  veil("upst",true);
+  try{const sp=await api("/api/v1/space"),k=cur.startsWith("/usb")?"usb":"sd";
+    if(sp[k])$("up-room").textContent=gb(sp[k].free)+" free of "+gb(sp[k].total)}catch(e){}
+}
+$("up-close").onclick=()=>veil("upst",false);
+$("up-pickdir").onclick=()=>$("up-dir").click();
+$("up-pickfiles").onclick=()=>$("up-files").click();
+function picked(input,useRel){
+  const list=[...input.files].filter(f=>!junk(f.name)).map(f=>({file:f,rel:useRel&&f.webkitRelativePath?f.webkitRelativePath:f.name}));
+  input.value="";if(list.length)upload(list);
+}
+$("up-dir").onchange=()=>picked($("up-dir"),true);
+$("up-files").onchange=()=>picked($("up-files"),false);
+/* dragging folders onto the list (computers) */
+const lib=$("lib"),local=()=>cur.startsWith("/sdcard")||cur.startsWith("/usb");
+lib.addEventListener("dragover",e=>{if(!local()||uploading)return;e.preventDefault();lib.classList.add("drop")});
+lib.addEventListener("dragleave",e=>{if(e.target===lib)lib.classList.remove("drop")});
+lib.addEventListener("drop",async e=>{
+  lib.classList.remove("drop");if(!local()||uploading)return;e.preventDefault();
+  const out=[],walk=(en,path)=>new Promise(res=>{
+    if(en.isFile)en.file(f=>{if(!junk(f.name))out.push({file:f,rel:path+f.name});res()},()=>res());
+    else if(en.isDirectory){if(junk(en.name))return res();const rd=en.createReader(),all=[];
+      const more=()=>rd.readEntries(async es=>{if(!es.length){for(const c of all)await walk(c,path+en.name+"/");res()}else{all.push(...es);more()}},()=>res());more()}
+    else res()});
+  const ents=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  for(const en of ents)await walk(en,"");
+  if(out.length)upload(out);
+});
+let upXhr=null,upStop=false;
+function sendOne(path,file,replace,onprog){
+  return new Promise(res=>{
+    const x=new XMLHttpRequest();upXhr=x;
+    x.open("POST","/api/v1/upload?path="+encodeURIComponent(path)+(replace?"&replace=1":""));
+    x.setRequestHeader("Content-Type","application/octet-stream");
+    x.upload.onprogress=e=>onprog(e.loaded);
+    x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}res({status:x.status,error:j.error})};
+    x.onerror=()=>res({status:0,error:"The connection to the board was lost"});
+    x.onabort=()=>res({status:-1});
+    x.send(file);
+  });
+}
+async function upload(list){
+  veil("upst",false);
+  const replace=$("up-replace").checked,total=list.reduce((a,x)=>a+x.file.size,0);
+  try{const sp=await api("/api/v1/space"),k=cur.startsWith("/usb")?"usb":"sd";
+    if(sp[k]&&sp[k].free<total+2097152){toast("Not enough room: "+mb(total)+" to add, "+mb(sp[k].free)+" free");return}}catch(e){}
+  uploading=true;upStop=false;veil("upgo",true);
+  const base=cur,t0=Date.now();let done=0,ok=0,skipped=0,failed=[],full=false;
+  window.onbeforeunload=()=>"An upload is still going";
+  for(let i=0;i<list.length&&!upStop&&!full;i++){
+    const it=list[i];
+    $("ug-count").textContent="File "+(i+1)+" of "+list.length;$("ug-file").textContent=it.rel;
+    const r=await sendOne(base+"/"+it.rel,it.file,replace,n=>{
+      const sent=done+n,s=(Date.now()-t0)/1000;
+      $("ug-bar").style.width=(total?sent/total*100:100)+"%";$("ug-mb").textContent=mb(sent)+" of "+mb(total);
+      if(s>1)$("ug-rate").textContent=(sent/1048576/s).toFixed(1)+" MB/s"});
+    done+=it.file.size;
+    if(r.status===200)ok++;
+    else if(r.status===409&&r.error==="exists")skipped++;
+    else if(r.status===-1)break;
+    else{failed.push(it.rel+": "+(r.error||"error "+r.status));if(r.status===507)full=true;if(r.status===0){await new Promise(z=>setTimeout(z,2000))}}
+  }
+  window.onbeforeunload=null;uploading=false;upXhr=null;veil("upgo",false);
+  let m=ok+" file"+(ok==1?"":"s")+" added";
+  if(skipped)m+=", "+skipped+" already there";
+  if(failed.length)m+=", "+failed.length+" failed"+(full?" (the card is full)":"");
+  if(upStop)m+=" (stopped)";
+  if(failed.length)actions(m,[["Show what failed",()=>actions(failed.slice(0,6).join("\n"),[])]],"Close");else toast(m);
+  open(base,true);
+}
+$("ug-cancel").onclick=()=>{upStop=true;if(upXhr)upXhr.abort()};
+
+$("back").onclick=()=>{if(prev&&prev!=="/")open(prev,true)};
+function setTab(u){tab=u;document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.uri===u))}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{setTab(b.dataset.uri);open(b.dataset.uri)});
+
+/* ---- settings: Wi-Fi and firmware */
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function quick(path,ms){                         /* GET that gives up fast (the player may be away) */
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(path,{cache:"no-store",signal:c.signal});if(!r.ok)throw 0;return await r.json().catch(()=>({}))}
+  catch(e){return null}finally{clearTimeout(t)}
+}
+let NET={},FW={},netTimer=0,NAME={},PNAME="Music Only";
+/* the player's name: header, tab title */
+function showName(n){
+  if(!n||!n.name)return;
+  PNAME=n.name;$("brand").textContent=n.name;
+  if(!/ – /.test(document.title))document.title=n.name;
+}
+const bdir=()=>"build";
+const bfile=()=>"build/music-only.bin";   /* main/CMakeLists.txt */
+const isOn=id=>$(id).classList.contains("on");
+const home=()=>NET.host?"http://"+NET.host+"/":"the address on the player's screen";
+/* this page came through the player's setup network (at its address, or a phone's "am I online?" name) */
+const viaSetup=()=>!!NET.setup&&location.hostname!==NET.ip&&!/\.local$/.test(location.hostname);
+/* Settings in two pages (step 58): the sound first; name, look, network, firmware and memory behind "Player setup…" */
+function setPage(sys){
+  $("set-snd").hidden=sys;$("set-sys").hidden=!sys;$("set-more").hidden=sys;$("set-back").hidden=!sys;
+  $("set-title").textContent=sys?"Player setup":"Settings";
+  const sh=$("setst").querySelector(".sheet");if(sh)sh.scrollTop=0;
+}
+$("set-more").onclick=()=>setPage(true);
+$("set-back").onclick=()=>setPage(false);
+function openSettings(page){
+  setPage(page==="setup");
+  veil("setst",true);$("net-list").innerHTML="";$("net-find").textContent="Find networks";
+  loadName();loadDac();loadNet();loadFw();loadMem();loadEq();loadNorm();loadXf();loadMb();
+  clearInterval(netTimer);let tick=0;
+  netTimer=setInterval(()=>{if(isOn("setst")){loadNet();loadDac();if(++tick%5===0){loadMem();loadNorm();loadXf();if(!isOn("eqst"))loadEq()}}else clearInterval(netTimer)},3000);
+}
+$("setkey").onclick=openSettings;
+$("set-close").onclick=()=>veil("setst",false);
+
+/* ---- the DAC */
+const khz=r=>(r/1000).toFixed(r%1000?1:0).replace(/\.0$/,"")+" kHz";
+const span=t=>t<3600?Math.max(1,Math.round(t/60))+" min":Math.floor(t/3600)+" h "+Math.round(t%3600/60)+" min";
+/* where the music goes (step 51): a USB DAC, or the I2S DAC on the 40-pin header */
+function showOut(d){
+  const i2s=d.output==="i2s";
+  $("out-usb").classList.toggle("sel",!i2s);$("out-i2s").classList.toggle("sel",i2s);
+  $("out-note").textContent=i2s?(d.usbPresent?"A USB DAC is also plugged in ("+d.usbName+"): choose USB DAC to use it instead.":
+      "The player makes the clocks (from its audio PLL) and tells the DAC to listen to I2S. If it doesn't, power the DAC off and on."):
+    "Music goes to the DAC on the USB-A port. Choose I2S DAC for the one wired to the 40-pin header.";
+}
+async function setOut(o){
+  for(const k of["out-usb","out-i2s"])$(k).disabled=true;
+  try{const d=await api("/api/v1/output",{output:o});toast(o==="i2s"?"Music now goes to the I2S DAC":"Music now goes to the USB DAC");showOut(d)}
+  catch(x){toast(x.message)}finally{for(const k of["out-usb","out-i2s"])$(k).disabled=false;loadDac()}}
+$("out-usb").onclick=()=>setOut("usb");
+$("out-i2s").onclick=()=>setOut("i2s");
+/* the Tone2's DAC filter (step 61): shown while it answers on its serial link */
+const FLT={1:"Linear phase, fast roll-off: every frequency delayed alike, and a steep cut at the top of the audio band. The textbook filter.",
+  2:"Linear phase, slow roll-off: every frequency delayed alike, with a gentler cut that starts a little earlier.",
+  3:"Minimum phase, fast roll-off: no ringing before a sharp sound, and a steep cut at the top.",
+  4:"Minimum phase, slow roll-off: no ringing before a sharp sound, and a gentle cut that starts earlier.",
+  5:"Apodizing, fast roll-off: the Tone2's default. Shapes the top of the band to tame ringing.",
+  7:"Hybrid, fast roll-off: a blend that balances frequency response, phase and ringing.",
+  8:"Brick-wall: the steepest cut right at the top of the audio band."};
+function showFlt(d){
+  const on=d.output==="i2s"&&d.volHw&&d.filter>0;$("flt").hidden=!on;if(!on)return;
+  for(const k of $("flt-keys").children)k.classList.toggle("sel",+k.dataset.f===d.filter);
+  $("flt-note").textContent=(FLT[d.filter]||"")+" The Tone2 remembers its choice. The differences are subtle: compare with music you know well, at the same volume.";
+}
+for(const k of $("flt-keys").children)k.onclick=async()=>{
+  const f=+k.dataset.f;for(const b of $("flt-keys").children)b.classList.toggle("sel",b===k);
+  try{const d=await api("/api/v1/output",{filter:f});showFlt(d);toast("DAC filter: "+k.textContent)}catch(x){toast(x.message);loadDac()}};
+async function loadDac(){
+  const d=await quick("/api/v1/dac",4000);
+  if(!d){$("dac-1").textContent="Can't reach the player";$("dac-2").textContent="\u00a0";$("dac-note").textContent="";return}
+  showOut(d);showFlt(d);
+  const i2s=d.output==="i2s";
+  if(!d.present){$("dac-1").textContent=i2s?"I2S output not running":"No DAC connected";$("dac-2").textContent="\u00a0";
+    $("dac-note").textContent=i2s?"The I2S output couldn't start: see the monitor.":"Plug a USB DAC into the player's USB-A port.";return}
+  $("dac-1").textContent=d.name;
+  const rates=(d.rates||[]).map(r=>r[0]),lo=Math.min(...rates),hi=Math.max(...rates);
+  $("dac-2").textContent=i2s?(d.streaming?"Playing "+khz(d.rate)+", 32-bit slots · clocks from the player":"Ready: "+khz(Math.min(...(d.rates||[]).map(r=>r[0])))+" to "+khz(Math.max(...(d.rates||[]).map(r=>r[0])))):
+    d.streaming?"Playing "+khz(d.rate)+", "+d.bits+"-bit   clock "+d.clockHz.toLocaleString("en-GB",{minimumFractionDigits:1,maximumFractionDigits:1})+" Hz":
+    rates.length?"Ready: "+(lo===hi?khz(lo):khz(lo)+" to "+khz(hi)):"Ready";
+  const n=d.drops+d.usbGlitches,since=span(d.since);
+  if(i2s){$("dac-note").textContent=(n?n+(n>1?" dropouts":" dropout")+" (the music arrived late) since the I2S output started "+since+" ago, the last "+ago(d.lastDrop)+".":
+      "No dropouts since the I2S output started, "+since+" ago.")+(d.volHw?" Volume: the Tone2's own control, over the serial link, so the audio stays bit-perfect.":
+      " Volume: set digitally here (no answer from the Tone2's serial link), so at 0 dB the audio stays bit-perfect.");return}
+  let note=n?n+(n>1?" dropouts":" dropout")+" since it was connected "+since+" ago, the last "+ago(d.lastDrop)+
+    (d.drops&&d.usbGlitches?" ("+d.drops+" when the music arrived late, "+d.usbGlitches+" on the USB link).":d.drops?" (the music arrived late).":" (on the USB link)."):
+    "No dropouts since it was connected, "+since+" ago.";
+  note+=" Volume: "+(d.volHw?"the DAC's own control, so the audio stays bit-perfect.":"set digitally here (the DAC has no control of its own).");
+  $("dac-note").textContent=note;
+}
+
+/* ---- the name */
+async function loadName(){
+  const n=await quick("/api/v1/name",4000);
+  if(!n){$("nm-1").textContent="Can't reach the player";$("nm-2").textContent="\u00a0";return}
+  NAME=n;showName(n);
+  $("nm-1").textContent=n.name;
+  $("nm-2").textContent=n.host?"http://"+n.host+"/":"\u00a0";
+  let note=n.chosen?"":"Give it a name of its own – such as Lounge – to tell it apart from other players: its address follows the name.";
+  if(n.host&&n.wants&&n.host!==n.wants)note="Another player on the network is already called “"+n.wants.replace(/\.local$/,"")+
+    "”, so this one is at "+n.host+" for now. Give one of them another name.";
+  $("nm-note").textContent=note;
+}
+let nmTimer=0;
+$("nm-edit").onclick=()=>{
+  $("nm-in").value=NAME.chosen?NAME.name:"";$("nm-err").textContent="";nmPreview();
+  veil("nmst",true);$("nm-in").focus();
+};
+$("nm-cancel").onclick=()=>veil("nmst",false);
+function nmPreview(){
+  clearTimeout(nmTimer);
+  nmTimer=setTimeout(async()=>{
+    const v=$("nm-in").value.trim(),n=await quick("/api/v1/name?for="+encodeURIComponent(v||" "),3000);
+    if($("nm-in").value.trim()!==v)return;                     /* typed on meanwhile */
+    $("nm-host").textContent=!n||!n.host?"\u00a0":(v?"Its address will be ":"Empty: back to “"+(NAME.defaultName||"Music Only")+"”, at ")+"http://"+n.host+"/";
+  },250);
+}
+$("nm-in").oninput=()=>{$("nm-err").textContent="";nmPreview()};
+$("nm-form").onsubmit=async e=>{
+  e.preventDefault();
+  const v=$("nm-in").value.trim();
+  if(new TextEncoder().encode(v).length>(NAME.max||32)){$("nm-err").textContent="That's too long: 32 letters at most (accented letters count as two)";return}
+  let r;
+  try{r=await api("/api/v1/name",{name:v})}catch(x){$("nm-err").textContent=x.message;return}
+  veil("nmst",false);showName(r);
+  const here=location.hostname,there=r.host;
+  if(there&&/\.local$/.test(here)&&here!==there){            /* this page's address goes with the old name */
+    veil("setst",false);veil("movest",true);
+    $("mv-title").textContent="Renamed";$("mv-err").textContent="";
+    $("mv-stat").innerHTML="";const ok=document.createElement("span");ok.className="ok";ok.textContent="Now “"+r.name+"” ✓";$("mv-stat").append(ok);
+    const h=$("mv-hint"),a=document.createElement("a"),u="http://"+there+"/";
+    h.textContent="";h.append("Its address is now ");a.href=u;a.textContent=u;h.append(a);h.append(" – opening it in a moment.");
+    $("mv-close").textContent="Close";$("mv-close").onclick=()=>veil("movest",false);
+    setTimeout(()=>location.replace(u),3000);
+    return;
+  }
+  toast("Renamed: "+r.name);loadName();
+};
+
+async function loadNet(){
+  const n=await quick("/api/v1/network",4000);
+  if(!n){$("net-1").textContent="Can't reach the player";$("net-2").textContent=" ";return}
+  NET=n;let a,b=" ";
+  showName(n);$("net-sect").textContent=n.ethernet?"Network":"Wi-Fi";
+  if(n.wired){a="Connected by cable";b=n.wired.mbps+" Mbit/s"+(n.wired.full?"":", half duplex")+"   "+n.ip}
+  else if(n.state==="up"){a="Connected to "+n.ssid;b="Signal "+n.signal+" ("+String(n.rssi).replace("-","−")+" dBm)   "+n.ip}
+  else if(n.state==="connecting")a="Connecting to "+n.ssid+"…";
+  else if(n.state==="failed"){a=n.ssid+": "+(n.problem||"can't connect");b="Still trying…"}
+  else a="No network set up";
+  $("net-1").textContent=a;$("net-2").textContent=b;
+  let note=!n.ssid?"":n.fromSettings?"Chosen in Settings.":"The network from config.h.";
+  if(n.try&&n.try.state==="wentBack")note="Couldn't join "+n.try.ssid+" ("+(n.try.problem||"no answer")+")"+(n.setup?".":", so the player stayed on "+n.try.backTo+".");
+  if(n.setup)note=(viaSetup()?"You're on the player's own setup network. ":"The player's setup network (“"+n.setup.ssid+"”) is open. ")+
+    "Choose your Wi-Fi network below: once the player is on it, the setup network closes."+(note&&n.try?" "+note:"");
+  if(n.cable&&!n.wired)note="A network cable is plugged in: waiting for an address from the router."+(note?" "+note:"");
+  if(n.wired)note="The Wi-Fi is off while the cable is in."+(n.ssid?" If you unplug it, the player goes back on Wi-Fi ("+n.ssid+").":" To set up Wi-Fi, unplug the cable.");
+  $("net-note").textContent=note;
+  $("net-find").parentNode.hidden=$("net-forget").parentNode.hidden=!!n.wired;   /* on the cable: no Wi-Fi to change */
+  if(n.wired)$("net-list").innerHTML="";
+  $("net-forget").hidden=!n.fromSettings;
+}
+$("net-find").onclick=async()=>{
+  const b=$("net-find");b.disabled=true;b.textContent="Looking…";
+  try{showNets((await api("/api/v1/network",{action:"scan"})).networks||[])}
+  catch(e){toast(e.message)}
+  finally{b.disabled=false;b.textContent="Find networks again"}
+};
+function showNets(list){
+  const L=$("net-list");L.innerHTML="";
+  if(!list.length){const m=document.createElement("li");m.className="msg";m.textContent="No networks found.";L.appendChild(m);return}
+  list.forEach(ap=>{
+    const sub=ap.signal.charAt(0).toUpperCase()+ap.signal.slice(1)+" signal"+(ap.secure?"":", open")+(ap.current?", connected":"");
+    const [li,nm]=row(ap.ssid,sub,ap.secure?"#i-lock":"#i-wifi");
+    if(ap.current)li.classList.add("now");
+    nm.onclick=()=>ap.secure?askPass(ap.ssid):actions("Join "+ap.ssid+"?\nIt's an open network, with no password.",[["Join",()=>join(ap.ssid,"")]]);
+    L.appendChild(li);
+  });
+}
+let pwSsid="";
+function askPass(ssid){
+  pwSsid=ssid;$("pw-title").textContent="Join "+ssid;$("pw-in").value="";$("pw-in").type="password";$("pw-show").checked=false;$("pw-err").textContent="";
+  $("pw-hint").textContent=NET.state==="up"&&NET.ssid!==ssid?"If it can't join within 30 seconds, the player goes back to "+NET.ssid+".":"";
+  veil("pwst",true);$("pw-in").focus();
+}
+$("pw-in").oninput=()=>{$("pw-err").textContent=""};
+$("pw-show").onchange=()=>{$("pw-in").type=$("pw-show").checked?"text":"password"};
+$("pw-cancel").onclick=()=>{$("pw-in").value="";veil("pwst",false)};
+$("pw-form").onsubmit=e=>{
+  e.preventDefault();const p=$("pw-in").value;
+  if(p.length<8||p.length>64){$("pw-err").textContent="Wi-Fi passwords have 8 to 63 characters";return}
+  $("pw-in").value="";veil("pwst",false);join(pwSsid,p);
+};
+async function join(ssid,pass){
+  let r;
+  try{r=await api("/api/v1/network",{action:"join",ssid:ssid,pass:pass})}catch(e){toast(e.message);return}
+  follow("Joining "+ssid,ssid,r.backTo,true);
+}
+$("net-forget").onclick=()=>{
+  const fb=NET.fallback;
+  actions("Forget "+NET.ssid+"?\n"+(fb?"The player goes back to "+fb+", the network in config.h.":
+    "There's no other network for it (config.h has none), so it opens its setup network: join “"+(NET.setupName||"Music Only setup")+"” from a phone to choose one."),
+    [["Forget it",async()=>{try{await api("/api/v1/network",{action:"forget"})}catch(e){toast(e.message);return}
+      if(fb)follow("Going back to "+fb,fb,NET.ssid,false);else{veil("setst",false);toast("Forgotten: the player is opening its setup network")}}]]);
+};
+/* The player is changing network: watch for it, here or (if this device isn't on the new network) say where to look. */
+async function follow(title,to,from,isTry){
+  veil("setst",false);veil("movest",true);
+  $("mv-title").textContent=title;$("mv-err").textContent="";$("mv-close").textContent="Close";$("mv-close").onclick=()=>veil("movest",false);
+  $("mv-hint").textContent="If this device is on "+to+" too, this page keeps up by itself. If not, connect it to "+to+", then open "+home()+"."+
+    (isTry&&from?" If the player can't join, it goes back to "+from+" after 30 seconds.":"");
+  const t0=Date.now(),stat=t=>{$("mv-stat").textContent=t};
+  if(viaSetup())$("mv-hint").textContent="This phone stays on the setup network meanwhile: the page shows how it went.";
+  stat(viaSetup()?"Trying "+to+"…":"Leaving "+(from||"the network")+"…");
+  await nap(2500);
+  while(isOn("movest")){
+    const s=Math.round((Date.now()-t0)/1000),n=await quick("/api/v1/network",2500);
+    if(n){
+      NET=n;
+      if(isTry&&n.try&&n.try.ssid===to&&n.try.state==="wentBack"){
+        const why=n.try.problem||"No answer",end=/[.?!]$/.test(why)?"":".";
+        stat("Couldn't join "+to);
+        $("mv-err").textContent=why+end+(n.setup?" Check the password and try again.":" The player is back on "+n.try.backTo+".");
+        $("mv-hint").textContent="";$("mv-close").textContent=n.setup?"Try again":"Close";
+        if(n.setup)$("mv-close").onclick=()=>{veil("movest",false);openSettings("setup");$("net-find").click()};
+        return}
+      if(n.state==="up"&&n.ssid===to&&!(n.try&&n.try.state==="trying")){
+        $("mv-stat").innerHTML="";const ok=document.createElement("span");ok.className="ok";ok.textContent="On "+to+" ✓";$("mv-stat").append(ok);
+        if(viaSetup()){                                       /* done from the setup network: where to go now */
+          $("mv-hint").textContent="";const h=$("mv-hint"),a=document.createElement("a"),u="http://"+(n.ip||"")+"/";
+          h.append("The setup network closes in about a minute. Put this phone back on "+to+", then open ");
+          a.href=u;a.textContent=n.host?"http://"+n.host+"/":u;h.append(a);if(n.host&&n.ip)h.append(" (or "+u+")");h.append(".");
+        }else $("mv-hint").textContent=n.ip?"Its address there: "+n.ip:"";
+        refresh();return}
+      stat("Connecting… "+s+" s");
+    }else stat(s<45?"Connecting… "+s+" s":"Not reachable from here: it's probably on "+to+" now");
+    await nap(2000);
+  }
+}
+$("mv-close").onclick=()=>veil("movest",false);   /* (follow() may change it for a retry) */
+
+/* ---- room correction (step 48): parametric EQ on the player, before the DAC */
+const EQT=["PK","LP","HP","BP","NO","AP","LS","HS","LS6","HS6","LS12","HS12"];
+const EQGAIN=t=>["PK","LS","HS","LS6","HS6","LS12","HS12"].includes(t), EQQ=t=>!/^(LS|HS)(6|12)$/.test(t);
+let EQ=null,EQE=null,eqSide="l";              /* EQ: the player's settings; EQE: the copy being edited */
+const eqNum=v=>Math.round(v*100)/100;
+/* the response of one filter at f Hz (as a complex number [re,im]), the cookbook formulas the player's filters match */
+function eqH(F,f,fs){
+  const w0=2*Math.PI*Math.min(F.fc,0.49*fs)/fs,c=Math.cos(w0),s=Math.sin(w0),A=Math.pow(10,(F.gain||0)/40),G=A*A,q=F.q||0.7071,al=s/(2*q),sA=Math.sqrt(A);
+  const w=2*Math.PI*f/fs,zr=Math.cos(w),zi=-Math.sin(w),z2r=Math.cos(2*w),z2i=-Math.sin(2*w);
+  const bq=(b0,b1,b2,a0,a1,a2)=>{const nr=b0+b1*zr+b2*z2r,ni=b1*zi+b2*z2i,dr=a0+a1*zr+a2*z2r,di=a1*zi+a2*z2i,d=dr*dr+di*di;return[(nr*dr+ni*di)/d,(ni*dr-nr*di)/d]};
+  const add=(k,h,m)=>[k+m*h[0],m*h[1]];
+  const lp2=()=>{const a=s/(2*Math.SQRT1_2);return bq((1-c)/2,1-c,(1-c)/2,1+a,-2*c,1-a)},hp2=()=>{const a=s/(2*Math.SQRT1_2);return bq((1+c)/2,-(1+c),(1+c)/2,1+a,-2*c,1-a)};
+  const lp1=()=>{const t=Math.tan(Math.PI*Math.min(F.fc,0.49*fs)/fs);/* t(1+z)/((t+1)+(t-1)z) */
+    const nr=t*(1+zr),ni=t*zi,dr=(t+1)+(t-1)*zr,di=(t-1)*zi,d=dr*dr+di*di;return[(nr*dr+ni*di)/d,(ni*dr-nr*di)/d]};
+  switch(F.type){
+  case"PK":return bq(1+al*A,-2*c,1-al*A,1+al/A,-2*c,1-al/A);
+  case"LP":return bq((1-c)/2,1-c,(1-c)/2,1+al,-2*c,1-al);
+  case"HP":return bq((1+c)/2,-(1+c),(1+c)/2,1+al,-2*c,1-al);
+  case"BP":return bq(al,0,-al,1+al,-2*c,1-al);
+  case"NO":return bq(1,-2*c,1,1+al,-2*c,1-al);
+  case"AP":return bq(1-al,-2*c,1+al,1+al,-2*c,1-al);
+  case"LS":return bq(A*((A+1)-(A-1)*c+2*sA*al),2*A*((A-1)-(A+1)*c),A*((A+1)-(A-1)*c-2*sA*al),(A+1)+(A-1)*c+2*sA*al,-2*((A-1)+(A+1)*c),(A+1)+(A-1)*c-2*sA*al);
+  case"HS":return bq(A*((A+1)+(A-1)*c+2*sA*al),-2*A*((A-1)+(A+1)*c),A*((A+1)+(A-1)*c-2*sA*al),(A+1)-(A-1)*c+2*sA*al,2*((A-1)-(A+1)*c),(A+1)-(A-1)*c-2*sA*al);
+  case"LS12":return add(1,lp2(),G-1);
+  case"HS12":return add(1,hp2(),G-1);
+  case"LS6":return add(1,lp1(),G-1);
+  case"HS6":{const h=lp1();return[G+(1-G)*h[0],(1-G)*h[1]]}
+  }return[1,0]}
+/* the whole chain's level in dB at f (without the preamp) */
+function eqDb(list,f,fs){let r=1,i=0;for(const F of list){if(!F.on)continue;const h=eqH(F,f,fs),nr=r*h[0]-i*h[1];i=r*h[1]+i*h[0];r=nr}return 10*Math.log10(r*r+i*i)}
+const EQF=Array.from({length:240},(_,k)=>20*Math.pow(1000,k/239));   /* 20 Hz ... 20 kHz */
+function eqPeak(e){const fs=48000;let m=-99;for(const L of e.same?[e.left]:[e.left,e.right])for(const f of EQF)m=Math.max(m,eqDb(L,f,fs));return m}
+function eqPlot(){
+  const cv=$("eq-plot"),dpr=window.devicePixelRatio||1,W=cv.clientWidth||484,H=cv.clientHeight||190;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const L=30,R=W-8,T=8,B=H-20,lo=-18,hi=12,x=f=>L+(R-L)*Math.log(f/20)/Math.log(1000),y=d=>T+(B-T)*(hi-Math.max(lo,Math.min(hi,d)))/(hi-lo);
+  const css=getComputedStyle(document.documentElement),vfd=css.getPropertyValue("--vfd").trim()||"#7ef0d6",dim=css.getPropertyValue("--vfd-dim").trim()||"#2c6559",amber=css.getPropertyValue("--lamp").trim()||"#ffad2b";
+  g.font="10px Barlow,sans-serif";g.fillStyle=dim;g.strokeStyle=dim;g.lineWidth=1;
+  for(const d of[-18,-12,-6,0,6,12]){g.globalAlpha=d?0.45:0.9;g.beginPath();g.moveTo(L,y(d)+.5);g.lineTo(R,y(d)+.5);g.stroke();g.globalAlpha=1;g.fillText((d>0?"+":"")+d,4,y(d)+3)}
+  for(const[f,t]of[[20,"20"],[50,"50"],[100,"100"],[200,"200"],[500,"500"],[1000,"1k"],[2000,"2k"],[5000,"5k"],[10000,"10k"],[20000,"20k"]]){
+    g.globalAlpha=0.45;g.beginPath();g.moveTo(x(f)+.5,T);g.lineTo(x(f)+.5,B);g.stroke();g.globalAlpha=1;g.fillText(t,x(f)-(f===20000?14:6),H-6)}
+  const e=EQE;if(!e)return;if(e.preampAuto)e.preamp=eqAutoPre(e);const pre=parseFloat(e.preamp)||0;
+  const curve=(list,col,dash)=>{g.strokeStyle=col;g.lineWidth=2;g.setLineDash(dash);g.shadowColor=col;g.shadowBlur=6;g.beginPath();
+    EQF.forEach((f,k)=>{const v=y(eqDb(list,f,48000)+pre);k?g.lineTo(x(f),v):g.moveTo(x(f),v)});g.stroke();g.setLineDash([]);g.shadowBlur=0};
+  if(!e.same)curve(e.right,amber,[5,4]);
+  curve(e.left,vfd,[]);
+  if(!e.same){g.fillStyle=vfd;g.fillText("left",R-52,T+10);g.fillStyle=amber;g.fillText("right",R-28,T+10)}
+}
+/* the most a list of filters can raise any signal's peak (dB): the sum of the sizes of its impulse response
+ * at 48 kHz, as the player works it out for the automatic preamp */
+function eqWorst(list){
+  const fs=48000,secs=[];
+  for(const F of list){if(!F.on)continue;
+    const w0=2*Math.PI*Math.min(F.fc,0.49*fs)/fs,c=Math.cos(w0),s=Math.sin(w0),A=Math.pow(10,(F.gain||0)/40),G=A*A,q=F.q||0.7071,al=s/(2*q),sA=Math.sqrt(A),aq=s/(2*Math.SQRT1_2);
+    let k=[1,0,0,1,0,0],k0=0,km=1;                       /* b0 b1 b2 a0 a1 a2; H = k0 + km*biquad */
+    switch(F.type){
+    case"PK":k=[1+al*A,-2*c,1-al*A,1+al/A,-2*c,1-al/A];break;
+    case"LP":k=[(1-c)/2,1-c,(1-c)/2,1+al,-2*c,1-al];break;
+    case"HP":k=[(1+c)/2,-(1+c),(1+c)/2,1+al,-2*c,1-al];break;
+    case"BP":k=[al,0,-al,1+al,-2*c,1-al];break;
+    case"NO":k=[1,-2*c,1,1+al,-2*c,1-al];break;
+    case"AP":k=[1-al,-2*c,1+al,1+al,-2*c,1-al];break;
+    case"LS":k=[A*((A+1)-(A-1)*c+2*sA*al),2*A*((A-1)-(A+1)*c),A*((A+1)-(A-1)*c-2*sA*al),(A+1)+(A-1)*c+2*sA*al,-2*((A-1)+(A+1)*c),(A+1)+(A-1)*c-2*sA*al];break;
+    case"HS":k=[A*((A+1)+(A-1)*c+2*sA*al),-2*A*((A-1)+(A+1)*c),A*((A+1)+(A-1)*c-2*sA*al),(A+1)-(A-1)*c+2*sA*al,2*((A-1)-(A+1)*c),(A+1)-(A-1)*c-2*sA*al];break;
+    case"LS12":k=[(1-c)/2,1-c,(1-c)/2,1+aq,-2*c,1-aq];k0=1;km=G-1;break;
+    case"HS12":k=[(1+c)/2,-(1+c),(1+c)/2,1+aq,-2*c,1-aq];k0=1;km=G-1;break;
+    case"LS6":case"HS6":{const t=Math.tan(Math.PI*Math.min(F.fc,0.49*fs)/fs);k=[t,t,0,t+1,t-1,0];if(F.type==="LS6"){k0=1;km=G-1}else{k0=G;km=1-G}break}}
+    const a0=k[3];secs.push({b0:k[0]/a0,b1:k[1]/a0,b2:k[2]/a0,a1:k[4]/a0,a2:k[5]/a0,k0,km,x1:0,x2:0,y1:0,y2:0})}
+  if(!secs.length)return 0;
+  let total=0,block=0;
+  for(let n=0;n<4*fs;n++){
+    let x=n?0:1;
+    for(const q of secs){const y=q.b0*x+q.b1*q.x1+q.b2*q.x2-q.a1*q.y1-q.a2*q.y2;q.x2=q.x1;q.x1=x;q.y2=q.y1;q.y1=y;x=q.k0*x+q.km*y}
+    block+=Math.abs(x);
+    if(n%4800===4799){total+=block;if(block<1e-7*total){block=0;break}block=0}}
+  total+=block;return total>1?20*Math.log10(total):0}
+let eqWorstKey="",eqWorstVal=0;
+/* the automatic preamp, as the player sets it: the worst case of either speaker, plus a margin, down to 0.1 dB */
+function eqAutoPre(e){
+  const key=JSON.stringify([e.same,e.left,e.same?0:e.right]);
+  if(key!==eqWorstKey){eqWorstKey=key;eqWorstVal=Math.max(eqWorst(e.left),e.same?0:eqWorst(e.right))}
+  const any=e.left.some(f=>f.on)||(!e.same&&e.right.some(f=>f.on));      /* no filter on: 0 dB (step 52) */
+  return any?-Math.ceil((eqWorstVal+((EQ&&EQ.margin)||0.2))*10-0.001)/10:0}
+function eqPreHint(){
+  const e=EQE;
+  if(e.preampAuto){e.preamp=eqAutoPre(e);$("eq-pre").value=e.preamp.toFixed(1)}
+  $("eq-pre").disabled=!!e.preampAuto;$("eq-auto").checked=!!e.preampAuto;
+  const pk=eqPeak(e),pre=parseFloat(e.preamp)||0,top=pk+pre;
+  $("eq-peak").textContent=pk>0.05?"Largest boost: +"+pk.toFixed(1)+" dB":"No boosts: nothing can clip.";
+  const h=$("eq-prehint");h.innerHTML="";h.classList.toggle("warn",top>0.05);
+  if(e.preampAuto)h.textContent="Automatic: far enough down that nothing can clip, however loud the music. That's often a few dB more than the largest boost, as filters also shift the timing of frequencies. Turn the volume up to match. It follows the filters as you change them.";
+  else if(top>0.05){h.append("Loud passages may clip: the loudest boost ends up "+top.toFixed(1)+" dB above full scale. ");
+    const a=document.createElement("a");a.href="#";a.textContent="Set it automatically";
+    a.onclick=ev=>{ev.preventDefault();e.preampAuto=true;eqPlot();eqPreHint();eqPlot()};h.append(a)}
+  else h.textContent="Turns everything down first, to leave room for the boosts. At minus the largest boost or lower, nothing can clip.";
+}
+function eqRows(){
+  const e=EQE,list=eqSide==="r"&&!e.same?e.right:e.left,box=$("eq-rows");box.innerHTML="";
+  $("eq-tabs").hidden=e.same;$("eq-tl").classList.toggle("sel",eqSide==="l");$("eq-tr").classList.toggle("sel",eqSide==="r");
+  if(!list.length){const d=document.createElement("div");d.className="hint";d.style.margin="4px 0 10px";d.textContent="No filters yet: import a file, or add one.";box.append(d)}
+  list.forEach((F,i)=>{
+    const row=document.createElement("div");row.className="eqrow"+(F.on?"":" off");
+    const on=document.createElement("input");on.type="checkbox";on.checked=F.on;on.title="On";
+    on.onchange=()=>{F.on=on.checked;row.classList.toggle("off",!F.on);eqPlot();eqPreHint()};
+    const ty=document.createElement("select");for(const t of EQT){const o=document.createElement("option");o.value=t;o.textContent=t;ty.append(o)}ty.value=F.type;
+    const num=(k,dis)=>{const n=document.createElement("input");n.type="text";n.inputMode="decimal";n.autocomplete="off";n.value=dis?"":(F[k]??"");n.disabled=dis;
+      n.oninput=()=>{const v=parseFloat(n.value);if(isFinite(v)){F[k]=v;eqPlot();eqPreHint()}};return n};
+    const fc=num("fc",false),gn=num("gain",!EQGAIN(F.type)),q=num("q",!EQQ(F.type));
+    ty.onchange=()=>{F.type=ty.value;if(!EQGAIN(F.type))F.gain=0;if(F.q==null)F.q=0.707;eqRows();eqPlot();eqPreHint()};
+    const del=document.createElement("button");del.className="key";del.textContent="×";del.title="Remove";
+    del.onclick=()=>{list.splice(i,1);eqRows();eqPlot();eqPreHint()};
+    row.append(on,ty,fc,gn,q,del);box.append(row)});
+  $("eq-add").disabled=list.length>=(EQ&&EQ.max||16);
+}
+function eqShow(){                              /* the Settings section */
+  const e=EQ;if(!e)return;$("eq-on").checked=e.on;
+  const n=e.left.filter(f=>f.on).length,m=e.same?0:e.right.filter(f=>f.on).length,st=e.status||{};
+  $("eq-1").textContent=(e.on?"On":"Off")+" · "+(e.same?n+(n===1?" filter":" filters"):n+" left, "+m+" right")+" · preamp "+db(e.preamp)+(e.preampAuto?" (auto)":"");
+  $("eq-2").textContent=st.active?"Working at "+(st.rate/1000).toFixed(1).replace(/\.0$/,"")+" kHz · "+st.load.toFixed(0)+"% of a core"+(st.clips?" · "+st.clips+" samples clipped: lower the preamp":""):
+    e.on?"Starts with the next music":"Not changing the audio";
+  eqMems();
+}
+async function loadEq(){try{EQ=await api("/api/v1/eq");eqShow()}catch(x){$("eq-1").textContent="Room correction: no answer";$("eq-2").textContent=""}}
+$("eq-on").onchange=async()=>{const want=$("eq-on").checked;
+  try{EQ=await api("/api/v1/eq",{on:want});eqShow();toast(want?"Room correction on":"Room correction off")}catch(x){toast(x.message);$("eq-on").checked=!want}};
+$("eq-edit").onclick=async()=>{
+  if(!EQ)await loadEq();if(!EQ)return;
+  EQE=JSON.parse(JSON.stringify(EQ));eqSide="l";$("eq-same").checked=EQE.same;$("eq-pre").value=EQE.preamp;
+  $("eq-err").textContent="";$("eq-imp").textContent="";$("eq-pastebox").hidden=true;
+  veil("eqst",true);eqRows();eqPreHint();eqMemRows();requestAnimationFrame(eqPlot)};
+$("eq-same").onchange=()=>{EQE.same=$("eq-same").checked;if(!EQE.same&&!EQE.right.length)EQE.right=JSON.parse(JSON.stringify(EQE.left));eqSide="l";eqRows();eqPlot();eqPreHint()};
+$("eq-tl").onclick=()=>{eqSide="l";eqRows()};
+$("eq-tr").onclick=()=>{eqSide="r";eqRows()};
+$("eq-add").onclick=()=>{const list=eqSide==="r"&&!EQE.same?EQE.right:EQE.left;list.push({type:"PK",on:true,fc:100,gain:0,q:1});eqRows();eqPlot()};
+$("eq-auto").onchange=()=>{EQE.preampAuto=$("eq-auto").checked;eqPreHint();eqPlot()};
+$("eq-pre").oninput=()=>{const v=parseFloat($("eq-pre").value);if(isFinite(v)){EQE.preamp=v;eqPlot();eqPreHint()}};
+$("eq-cancel").onclick=()=>veil("eqst",false);
+/* the editor's filters, as the player takes them */
+function eqBody(){
+  const clean=l=>l.filter(F=>isFinite(F.fc)&&F.fc>0).map(F=>({type:F.type,on:!!F.on,fc:+F.fc,gain:EQGAIN(F.type)?+(F.gain||0):0,q:EQQ(F.type)?+(F.q||0.707):0.707}));
+  return{same:EQE.same,preamp:+EQE.preamp||0,preampAuto:!!EQE.preampAuto,left:clean(EQE.left),right:clean(EQE.right)}}
+$("eq-save").onclick=async()=>{
+  $("eq-err").textContent="";$("eq-save").disabled=true;
+  try{EQ=await api("/api/v1/eq",eqBody());eqShow();veil("eqst",false);toast("Room correction saved")}
+  catch(x){$("eq-err").textContent=x.message}finally{$("eq-save").disabled=false}};
+/* ---- memories (step 54): 8 named setups, kept on the player */
+function eqMems(){                              /* Settings: one key per memory in use; tap to use it */
+  const box=$("eq-mems"),m=(EQ&&EQ.memories)||[];box.innerHTML="";
+  m.forEach((x,i)=>{if(!x)return;const k=document.createElement("button");k.className="key"+(x.current?" sel":"");
+    k.textContent=x.name;k.title="Use memory "+(i+1);k.onclick=()=>eqMemLoad(i);box.append(k)});
+  $("eq-memnote").textContent=m.some(x=>x)?"Memories: tap one to use it. The lit one is in use.":"";
+}
+async function eqMemLoad(i){
+  try{EQ=await api("/api/v1/eq",{memory:{load:i}});eqShow();toast("Room correction: "+EQ.memories[i].name);
+    if(isOn("eqst")){EQE=JSON.parse(JSON.stringify(EQ));$("eq-same").checked=EQE.same;$("eq-pre").value=EQE.preamp;eqSide="l";eqRows();eqPreHint();eqPlot();eqMemRows()}}
+  catch(x){toast(x.message)}}
+function eqMemRows(){                           /* the editor: name / Save / Use / clear, for each slot */
+  const box=$("eq-memrows"),m=(EQ&&EQ.memories)||[];box.innerHTML="";
+  for(let i=0;i<8;i++){
+    const x=m[i],row=document.createElement("div");row.className="memrow"+(x&&x.current?" cur":"");
+    const n=document.createElement("span");n.className="n";n.textContent=i+1;
+    const nm=document.createElement("input");nm.type="text";nm.maxLength=23;nm.placeholder="empty";nm.value=x?x.name:"";nm.autocomplete="off";
+    const sv=document.createElement("button");sv.className="key";sv.textContent="Save";
+    sv.onclick=async()=>{const name=nm.value.trim()||("Memory "+(i+1));
+      sv.disabled=true;
+      try{EQ=await api("/api/v1/eq",{...eqBody(),memory:{save:i,name}});EQE=JSON.parse(JSON.stringify(EQ));
+        /* step 62: the rows edit EQE's filters, so they're rebuilt for the new copy (they kept editing the old one) */
+        $("eq-same").checked=EQE.same;if(EQE.same)eqSide="l";eqRows();eqShow();eqMemRows();eqPreHint();eqPlot();toast("Saved as "+name)}
+      catch(e){$("eq-err").textContent=e.message}finally{sv.disabled=false}};
+    const us=document.createElement("button");us.className="key";us.textContent="Use";us.disabled=!x;us.onclick=()=>eqMemLoad(i);
+    const del=document.createElement("button");del.className="key x";del.textContent="×";del.title="Clear this memory";del.disabled=!x;
+    del.onclick=async()=>{try{EQ=await api("/api/v1/eq",{memory:{delete:i}});eqShow();eqMemRows();toast("Memory "+(i+1)+" cleared")}catch(e){toast(e.message)}};
+    row.append(n,nm,sv,us,del);box.append(row)}
+}
+/* A web page in a new tab (step 55b). Not window.open: this page's own open() (the list browser) is a
+ * global function, which replaces window.open, so that sent the address to the list as a folder. */
+$("ab-lic").onclick=()=>openOutside("https://www.apache.org/licenses/LICENSE-2.0");   /* About (step 60) */
+function openOutside(url){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";
+  document.body.appendChild(a);a.click();a.remove()}
+/* ---- the finish (step 55): silver or black brushed aluminium, remembered by this browser */
+function finShow(){const f=document.documentElement.dataset.finish==="black"?"black":"silver";
+  for(const k of $("fin-keys").children)k.classList.toggle("sel",k.dataset.f===f)}
+for(const k of $("fin-keys").children)k.onclick=()=>{
+  const black=k.dataset.f==="black";
+  if(black)document.documentElement.dataset.finish="black";else delete document.documentElement.dataset.finish;
+  document.querySelector('meta[name=theme-color]').content=black?"#2a2d31":"#c9cdd1";
+  ls.set("finish",black?"black":"silver");finShow();if(isOn("eqst"))eqPlot()};
+finShow();
+/* ---- headphone crossfeed (step 57) */
+let XF=null;
+const XFWORD={off:"Off",light:"Light",medium:"Medium",strong:"Strong"},
+  XFWHAT={light:"9.5 dB below 650 Hz (Jan Meier)",medium:"6 dB below 700 Hz (Chu Moy)",strong:"4.5 dB below 700 Hz (bs2b)"};
+function xfShow(){
+  const x=XF;if(!x)return;
+  for(const k of $("xf-keys").children)k.classList.toggle("sel",k.dataset.l===x.level);
+  $("xf-1").textContent=x.level==="off"?"Off: left and right kept apart":XFWORD[x.level]+" crossfeed";
+  $("xf-2").textContent=x.level==="off"?"Not changing the audio":
+    XFWHAT[x.level]+" · turned down "+Math.abs(x.trim).toFixed(1)+" dB so it can't clip"+(x.active?"":" · starts with the music");
+}
+async function loadXf(){try{XF=await api("/api/v1/crossfeed");xfShow()}catch(e){$("xf-1").textContent="Crossfeed: no answer";$("xf-2").textContent=""}}
+for(const k of $("xf-keys").children)k.onclick=async()=>{
+  try{XF=await api("/api/v1/crossfeed",{level:k.dataset.l});xfShow();toast("Crossfeed: "+XFWORD[k.dataset.l])}catch(e){toast(e.message)}};
+/* ---- level normalisation (step 54) */
+let NM=null;
+const NMWORD={off:"Off",track:"Track",album:"Album",auto:"Auto"},NMSRC={track:"by its track tag",album:"by its album tag",untagged:"no tags: the untagged setting",radio:"radio is left alone",off:"off"};
+/* what the gain does, in words (step 54b): "turned down 8.4 dB", "turned up 2.1 dB", "played as recorded" */
+const nmDoes=g=>Math.abs(g)<0.05?"played as recorded":(g<0?"turned down ":"turned up ")+Math.abs(g).toFixed(1)+" dB";
+function nmShow(){
+  const n=NM;if(!n)return;
+  for(const k of $("lv-keys").children)k.classList.toggle("sel",k.dataset.m===n.mode);
+  if(document.activeElement!==$("lv-pre"))$("lv-pre").value=n.preamp.toFixed(1);
+  if(document.activeElement!==$("lv-unt"))$("lv-unt").value=n.untagged.toFixed(1);
+  /* bright: what's happening to the track playing; dim: why, and the settings (step 54c) */
+  const does=nmDoes(n.now?n.now.db:0);
+  $("lv-1").textContent=n.mode==="off"?"Off: every track as recorded":!n.now?"Nothing playing":does.charAt(0).toUpperCase()+does.slice(1);
+  const set=NMWORD[n.mode]+" mode · preamp "+db(n.preamp)+" · untagged "+db(n.untagged);
+  $("lv-2").textContent=n.mode==="off"?"Not changing the audio":!n.now?set:
+    NMWORD[n.mode]+" mode, "+NMSRC[n.now.src]+(n.now.limited?", held down so it can't clip":"")+" · preamp "+db(n.preamp)+" · untagged "+db(n.untagged);
+}
+async function loadNorm(){try{NM=await api("/api/v1/norm");nmShow()}catch(x){$("lv-1").textContent="Level normalisation: no answer";$("lv-2").textContent=""}}
+async function setNorm(body){try{NM=await api("/api/v1/norm",body);nmShow()}catch(x){toast(x.message)}}
+for(const k of $("lv-keys").children)k.onclick=()=>{setNorm({mode:k.dataset.m});toast("Level normalisation: "+NMWORD[k.dataset.m])};
+for(const[id,key]of[["lv-pre","preamp"],["lv-unt","untagged"]])
+  $(id).onchange=()=>{const v=parseFloat($(id).value.replace("−","-"));if(isFinite(v))setNorm({[key]:v});else nmShow()};
+/* Room EQ Wizard / Equalizer APO filter text -> {preamp, left, right (null: one list for both), n, skipped} */
+function eqParse(text){
+  const out={preamp:0,left:[],right:null,n:0,skipped:0},bw2q=b=>{const p=Math.pow(2,b);return Math.sqrt(p)/(p-1)};
+  let to="both";
+  for(const raw of text.split(/\r?\n/)){
+    const ln=raw.replace(/#.*/,"").trim();if(!ln)continue;
+    let m=/^Preamp\s*:\s*(-?[\d.]+)\s*dB/i.exec(ln);if(m){out.preamp+=parseFloat(m[1]);continue}
+    m=/^Channel\s*:\s*(.+)$/i.exec(ln);if(m){const c=m[1].trim().toUpperCase().split(/\s+/);
+      to=c.includes("ALL")||(c.includes("L")&&c.includes("R"))?"both":c.includes("R")||c.includes("2")?"right":"left";continue}
+    m=/^Filter\s*\d*\s*:\s*(ON|OFF)\s+(.+)$/i.exec(ln);if(!m)continue;
+    const on=m[1].toUpperCase()==="ON";let rest=m[2].trim(),type=null,slope=0;
+    let t=/^(LS|HS)\s*(6|12)\s*dB\b/i.exec(rest);
+    if(t){type=t[1].toUpperCase()+t[2];rest=rest.slice(t[0].length)}
+    else if((t=/^(LSC|HSC)\s+([\d.]+)\s*dB\b/i.exec(rest))){type=t[1].slice(0,2).toUpperCase();slope=parseFloat(t[2]);rest=rest.slice(t[0].length)}
+    else if((t=/^([A-Za-z]+)/.exec(rest))){const w=t[1].toUpperCase();rest=rest.slice(t[0].length);
+      type={PK:"PK",PEQ:"PK",MODAL:"PK",LP:"LP",LPQ:"LP",HP:"HP",HPQ:"HP",BP:"BP",NO:"NO",AP:"AP",LS:"LS",LSC:"LS",HS:"HS",HSC:"HS"}[w]||null;
+      if(w==="NONE")continue}
+    const fc=/Fc\s+([\d.]+)\s*(k?)Hz/i.exec(rest),gn=/Gain\s+(-?[\d.]+)\s*dB/i.exec(rest),q=/\bQ\s+([\d.]+)/i.exec(rest),bw=/BW\s+Oct\s+([\d.]+)/i.exec(rest);
+    if(!type||!fc){out.skipped++;continue}
+    const F={type,on,fc:parseFloat(fc[1])*(fc[2]?1000:1),gain:gn?parseFloat(gn[1]):0,q:q?parseFloat(q[1]):bw?bw2q(parseFloat(bw[1])):0.7071};
+    if(slope&&(type==="LS"||type==="HS")){const A=Math.pow(10,F.gain/40),S=slope/12;F.q=1/Math.sqrt(Math.max(1e-6,(A+1/A)*(1/S-1)+2))}
+    F.fc=eqNum(F.fc);F.gain=eqNum(F.gain);F.q=Math.round(F.q*1000)/1000;
+    if(to!=="right")out.left.push(F);
+    if(to!=="left"){if(!out.right)out.right=[];if(to==="right")out.right.push(F);else out.right.push({...F})}
+    out.n++;
+  }
+  if(out.right&&JSON.stringify(out.right)===JSON.stringify(out.left))out.right=null;   /* the same for both */
+  return out}
+function eqTake(text,from){
+  const p=eqParse(text),e=EQE,lim=(EQ&&EQ.max)||16;
+  if(!p.n){$("eq-imp").textContent="No filters found in "+from+".";return}
+  const cut=l=>l.slice(0,lim);
+  if(p.right&&p.left.length){e.same=false;e.left=cut(p.left);e.right=cut(p.right)}            /* left and right in one file */
+  else{const l=cut(p.right&&!p.left.length?p.right:p.left);
+    if(e.same)e.left=l;else if(eqSide==="r")e.right=l;else e.left=l}
+  if(p.preamp&&!e.preampAuto)e.preamp=eqNum(p.preamp);   /* (an automatic preamp ignores the file's) */
+  $("eq-same").checked=e.same;$("eq-pre").value=e.preamp;
+  $("eq-imp").textContent="Read "+p.n+(p.n===1?" filter":" filters")+" from "+from+(e.same?"":eqSide==="r"&&!(p.right&&p.left.length)?" for the right speaker":p.right&&p.left.length?" (left and right)":" for the left speaker")+
+    (p.skipped?" · "+p.skipped+" line(s) not understood":"")+(p.n>lim?" · only the first "+lim+" kept":"")+". Check them, then Save.";
+  eqRows();eqPlot();eqPreHint()}
+$("eq-file").onclick=()=>$("eq-fin").click();
+$("eq-fin").onchange=async()=>{const f=$("eq-fin").files[0];$("eq-fin").value="";if(f)eqTake(await f.text(),f.name)};
+$("eq-paste").onclick=()=>{$("eq-pastebox").hidden=!$("eq-pastebox").hidden;if(!$("eq-pastebox").hidden)$("eq-text").focus()};
+$("eq-read").onclick=()=>eqTake($("eq-text").value,"the text");
+window.addEventListener("resize",()=>{if(isOn("eqst"))eqPlot()});
+
+/* memory (step 46): as the monitor's health line, refreshed every 15 s while Settings is open */
+async function loadMem(){
+  try{const m=await api("/api/v1/memory"),kb=n=>Math.round(n/1024)+" KB";
+    const up=m.upMin>=1440?Math.floor(m.upMin/1440)+" d "+Math.floor(m.upMin%1440/60)+" h":m.upMin>=60?Math.floor(m.upMin/60)+" h "+m.upMin%60+" min":m.upMin+" min";
+    $("mem-1").textContent="Internal "+kb(m.internal)+" free";
+    $("mem-2").textContent="largest block "+kb(m.internalLargest)+" · lowest ever "+kb(m.internalLowest)+"\nDMA largest block "+kb(m.dmaLargest)+
+      "\nPSRAM "+(m.psram/1048576).toFixed(1)+" MB free\nup "+up;
+  }catch(e){$("mem-1").textContent="Memory: no answer";$("mem-2").textContent=""}}
+/* firmware */
+/* "version 4.05 (built 8 Nov 2026 16:20)" from the player's details of a firmware (step 44f) */
+function fwWhen(a){const m=/^(\w{3})\s+(\d+)\s+(\d{4})$/.exec((a.date||"").trim());const t=(a.time||"").slice(0,5);
+  return m?m[2]+" "+m[1]+" "+m[3]+(t?" "+t:""):(a.date||"")}
+function fwName(a,cap){const v=a.version&&a.version!=="1"?"ersion "+a.version:"";const w=fwWhen(a);
+  return v?(cap?"V":"v")+v+(w?" (built "+w+")":""):(cap?"B":"b")+"uild "+a.build+(w?" ("+w+")":"")}
+async function loadFw(){
+  const f=await quick("/api/v1/firmware",4000);
+  if(!f){$("fw-1").textContent="Can't reach the player";$("fw-pick").disabled=true;$("fw-prev").hidden=true;return}
+  FW=f;const a=f.app;
+  $("ab-1").textContent="Music Only"+(a.version&&a.version!=="1"?", version "+a.version:"");
+  $("fw-1").textContent=a.version&&a.version!=="1"?"Version "+a.version+(fwWhen(a)?", built "+fwWhen(a):""):"Built "+fwWhen(a);
+  $("fw-2").textContent="build "+a.build+"   ESP-IDF "+a.idf.replace(/^v/,"")+"   slot "+f.running+(f.board?"   "+(f.board==="poe-eth"?"POE-ETH":"7B"):"");
+  const notes=[];
+  if(f.pendingVerify)notes.push("This version is new: it's kept once it has run for a minute on the network, otherwise the player goes back to the one before.");
+  if(f.failed)notes.push(fwName(f.failed,true)+" was tried and didn't start properly, so the player went back to this one.");
+  if(!f.canUpdate)notes.push(f.why);
+  else if(!f.rollback)notes.push("Tip: turn on “Enable app rollback support” in menuconfig, so a bad update goes back by itself.");
+  if(f.canUpdate&&!notes.length)notes.push("Install "+bfile()+" from the project folder after a build.");
+  $("fw-note").textContent=notes.join(" ");
+  $("fw-pick").disabled=!f.canUpdate;
+  const p=$("fw-prev");p.hidden=!f.previous;if(f.previous)p.textContent="Go back to "+fwName(f.previous,false);
+}
+/* the start of the file: firmware for this player? (the player checks again, and the whole file) */
+async function fwLook(f){
+  const proj=FW.app.project,use="That isn't a firmware file for this player – use "+bfile();
+  if(f.size>FW.slotSize)return{bad:"That file is bigger than the space for firmware"};
+  let b;try{b=new DataView(await f.slice(0,208).arrayBuffer())}catch(e){return{bad:"Couldn't read that file"}}
+  if(b.byteLength<208||b.getUint8(0)!==0xE9||b.getUint32(32,true)!==0xABCD5432)return{bad:use};
+  const txt=(o,n)=>new TextDecoder().decode(new Uint8Array(b.buffer,o,n)).split("\0")[0];
+  const p=txt(80,32),ver=txt(48,32),id=[...new Uint8Array(b.buffer,176,4)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  if(p!==proj)return{bad:"That's firmware for “"+p+"”, not this player (“"+proj+"”)"};
+  if(id===FW.app.build)return{bad:"That's the version running now"};
+  return{id:id,ver:ver};
+}
+$("fw-pick").onclick=()=>$("fw-file").click();
+$("fw-file").onchange=async()=>{
+  const f=$("fw-file").files[0];$("fw-file").value="";if(!f)return;
+  const r=await fwLook(f);
+  if(r.bad){actions(r.bad,[],"OK");return}
+  actions("Install build "+r.id+"?\n"+f.name+", "+mb(f.size)+(r.ver&&r.ver!=="1"?", version "+r.ver:"")+"\nIt takes about a minute, then the player restarts.",
+    [["Install it",()=>fwInstall(f,r)]]);
+};
+function fgSheet(title,bar){
+  veil("setst",false);veil("fwgo",true);
+  $("fg-title").textContent=title;$("fg-err").textContent="";$("fg-file").textContent=" ";$("fg-mb").textContent="";$("fg-rate").textContent="";
+  $("fg-barw").hidden=!bar;$("fg-bar").style.width="0";$("fg-btn").hidden=true;
+}
+const fgStat=t=>{$("fg-stat").textContent=t};
+function fgDone(err,btn){$("fg-err").textContent=err||"";$("fg-hint").textContent="";const b=$("fg-btn");b.hidden=false;b.textContent=btn||"Close";b.onclick=()=>veil("fwgo",false)}
+let fwXhr=null;
+function fwSend(file,onprog){
+  return new Promise(res=>{
+    const x=new XMLHttpRequest();fwXhr=x;
+    x.open("POST","/api/v1/firmware");
+    x.setRequestHeader("Content-Type","application/octet-stream");
+    x.setRequestHeader("X-Requested-With","musiconly");
+    x.upload.onprogress=e=>onprog(e.loaded);
+    x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}res({status:x.status,error:j.error})};
+    x.onerror=()=>res({status:0,error:"The connection to the player was lost – nothing has changed"});
+    x.onabort=()=>res({status:-1,error:"Stopped – nothing has changed"});
+    x.send(file);
+  });
+}
+async function fwInstall(file,info){
+  fgSheet("Installing build "+info.id,true);
+  $("fg-file").textContent=file.name;$("fg-hint").textContent="Music keeps playing until the player restarts. Leave this page open.";
+  const b=$("fg-btn");b.hidden=false;b.textContent="Stop";b.onclick=()=>{if(fwXhr)fwXhr.abort()};
+  fgStat("Sending…");
+  uploading=true;window.onbeforeunload=()=>"An update is being installed";
+  const t0=Date.now();
+  const r=await fwSend(file,n=>{
+    const s=(Date.now()-t0)/1000;$("fg-bar").style.width=(n/file.size*100)+"%";$("fg-mb").textContent=mb(n)+" of "+mb(file.size);
+    if(s>1)$("fg-rate").textContent=Math.round(n/1024/s)+" KB/s";
+    fgStat(n>=file.size?"Checking it…":"Writing it into the player…")});
+  window.onbeforeunload=null;fwXhr=null;
+  if(r.status!==200){uploading=false;fgStat("Not installed");fgDone(r.error||"The player answered "+r.status);loadFw();return}
+  $("fg-bar").style.width="100%";$("fg-hint").textContent="";$("fg-btn").hidden=true;
+  await comeBack(info.id);
+}
+/* after a restart: wait for the player, then check which version came up */
+async function comeBack(expect){
+  uploading=true;
+  const t0=Date.now(),secs=()=>Math.round((Date.now()-t0)/1000);
+  fgStat("Restarting…");
+  await nap(5000);
+  let f=null;
+  while(secs()<150&&isOn("fwgo")){
+    fgStat("Restarting… "+secs()+" s");
+    if(await quick("/api/v1/ping",2500)){f=await quick("/api/v1/firmware",4000);if(f)break}
+    await nap(1500);
+  }
+  uploading=false;
+  if(!f){fgStat("The player hasn't come back yet");fgDone("Look at its screen. Once it's playing again, reload this page.");return}
+  if(!expect||f.app.build===expect){
+    $("fg-stat").innerHTML="";const ok=document.createElement("span");ok.className="ok";ok.textContent=fwName(f.app,true)+" is running ✓";$("fg-stat").append(ok);
+    $("fg-hint").textContent="Reloading the page…";setTimeout(()=>location.reload(),1800);
+  }else{fgStat("Still "+fwName(f.app,false));fgDone("The new version didn't start properly, so the player went back to this one.")}
+}
+$("fw-prev").onclick=()=>{
+  const p=FW.previous;if(!p)return;
+  actions("Go back to "+fwName(p,false)+"?\nThe player restarts with the version it had before.",[["Go back",async()=>{
+    try{await api("/api/v1/firmware/previous",{})}catch(e){toast(e.message);return}
+    fgSheet("Going back to "+fwName(p,false),false);await comeBack(p.build)}]]);
+};
+$("fw-reboot").onclick=()=>actions("Restart the player?\nThe music stops for about 15 seconds.",[["Restart",async()=>{
+  const b=FW.app&&FW.app.build;
+  try{await api("/api/v1/reboot",{})}catch(e){toast(e.message);return}
+  fgSheet("Restarting",false);await comeBack(b)}]]);
+
+/* ---- the album shelf: flick through the covers, tap for the name, double-tap to play */
+const SH={imgs:new Map(),list:[],at:0,pos:0,anim:null,drag:null,els:new Map(),size:300,raf:0,loaded:0,poll:0,tapT:0,capT:0,letters:{},last:""};
+const stripDisc=t=>(t||"").replace(/[\s,:;\/–-]*[(\[]?\s*\b(cd|disc|disk)\s*\d{1,2}\s*[)\]]?\s*$/i,"")||t||"";
+const foldName=t=>(t||"").toLowerCase().replace(/^the\s+|,\s*the$/g,"").replace(/[^a-z0-9\u0080-￿]/g,"");
+function shLetter(a){const s=(a.artist||"").replace(/^the\s+/i,"");const c=s.charAt(0).toUpperCase();return c>="A"&&c<="Z"?c:"#"}
+function shNowIndex(){
+  if(!S||S.status==="stop"||!S.album)return -1;
+  /* the player's own keys for the album playing, by the same rules as the shelf (step 44e) */
+  for(const k of S.albumKeys||[]){const i=SH.list.findIndex(a=>a.k===k);if(i>=0)return i}
+  const al=foldName(stripDisc(S.album)),ar=foldName(S.artist);
+  let best=-1;
+  SH.list.forEach((a,i)=>{if(best<0&&foldName(a.album)===al&&(!ar||foldName(a.artist)===ar||a.artist==="Various Artists"))best=i});
+  if(best<0)best=SH.list.findIndex(a=>foldName(a.album)===al);
+  return best;
+}
+function shSize(){                                     /* the cover's size from the window; the stage fits round it */
+  const w=innerWidth,h=innerHeight;
+  /* a phone held upright: the shelf stands on end, swiped up and down */
+  const vert=matchMedia("(hover:none) and (pointer:coarse)").matches&&h>w,short=!vert&&h<520;
+  SH.vert=vert;
+  $("shelf").classList.toggle("short",short);$("shelf").classList.toggle("vert",vert);
+  const stageV=h-118;                                    /* vertical: all but the top bar and the A-Z strip */
+  const s=Math.round(Math.max(100,vert?Math.min(w*0.68,stageV*0.42,440):short?Math.min(w*0.4,(h-110)/1.2,440):Math.min(w*(w<700?0.66:0.4),(h-250)*0.72,440)));
+  SH.size=s;const st=$("sh-stage").style;st.height=Math.round(vert?stageV:s*(short?1.2:1.45))+"px";
+  st.setProperty("--s",s+"px");st.setProperty("--fa",Math.max(9,s*0.058)+"px");st.setProperty("--fb",Math.max(12,s*0.088)+"px")}
+/* covers already decoded are kept (the last 90), so a cover coming back into view costs nothing; the
+ * next few are fetched and decoded ahead, before they slide in */
+function shImg(a){
+  let im=SH.imgs.get(a.cover);
+  if(im){SH.imgs.delete(a.cover);SH.imgs.set(a.cover,im);return im}
+  im=new Image();im.alt="";im.decoding="async";im.draggable=false;im.src=a.cover;
+  if(im.decode)im.decode().catch(()=>{});
+  SH.imgs.set(a.cover,im);
+  if(SH.imgs.size>90)SH.imgs.delete(SH.imgs.keys().next().value);
+  return im;
+}
+function shEl(i){
+  let e=SH.els.get(i);if(e)return e;
+  const a=SH.list[i];e=document.createElement("div");e.className="sh-c";e.dataset.i=i;
+  const im=a.cover?shImg(a):null;
+  if(im&&!im._bad){im.onerror=()=>{im._bad=true;im.remove();shText(e,a)};e.append(im)}
+  else shText(e,a);
+  const sh=document.createElement("div");sh.className="shade";e.append(sh);
+  $("sh-stage").append(e);SH.els.set(i,e);return e;
+}
+function shText(e,a){e.classList.add("txt");const x=document.createElement("div");x.className="a";x.textContent=a.artist;
+  const y=document.createElement("div");y.className="b";y.textContent=a.album;e.prepend(x,y)}
+function shRender(){
+  const n=SH.list.length,s=SH.size,p=SH.pos,W=innerWidth<700?4:7,lo=Math.max(0,Math.floor(p)-W),hi=Math.min(n-1,Math.ceil(p)+W);  /* only covers that can be seen */
+  for(const [i,e] of SH.els)if(i<lo||i>hi){e.remove();SH.els.delete(i)}
+  for(let i=Math.max(0,lo-3);i<=Math.min(n-1,hi+3);i++)if((i<lo||i>hi)&&SH.list[i].cover&&!SH.imgs.has(SH.list[i].cover))shImg(SH.list[i]);
+  for(let i=lo;i<=hi;i++){
+    const e=shEl(i),o=i-p,a=Math.abs(o),g=Math.sign(o),m=Math.min(a,1);
+    const x=g*(m*s*0.6+Math.max(0,a-1)*s*0.27),z=-m*s*0.45,r=-g*m*50;
+    const tf=SH.vert?`translate(-50%,-50%) translate3d(0,${x.toFixed(1)}px,${z.toFixed(1)}px) rotateX(${(-r).toFixed(2)}deg)`
+                    :`translate(-50%,-60%) translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${r.toFixed(2)}deg)`;
+    if(e._tf!==tf){e.style.transform=tf;e._tf=tf}                 /* only what changed: phones redraw less */
+    const zi=1000-Math.round(a*10);if(e._zi!==zi){e.style.zIndex=zi;e._zi=zi}
+    const op=a>5.5?Math.max(0,6.5-a).toFixed(2):"1";if(e._op!==op){e.style.opacity=op;e._op=op}
+    const sh=Math.min(.55,a*.32).toFixed(2);if(e._sh!==sh){e.lastChild.style.opacity=sh;e._sh=sh}
+  }
+  const c=Math.round(p),here=SH.list[c];
+  $("sh-count").textContent=n?(c+1)+" / "+n:"";
+  $("sh-now").classList.toggle("on",n>0&&c===shNowIndex());
+  if(here&&here.k!==SH.last){SH.last=here.k;ls.set("shelf",here.k);shCap(false);
+    const L=shLetter(here);document.querySelectorAll("#sh-az span").forEach(b=>b.classList.toggle("on",b.textContent===L))}
+}
+function shFrame(t){
+  SH.raf=0;
+  const A=SH.anim;
+  if(A){const k=Math.min(1,(t-A.t0)/A.d),e=1-Math.pow(1-k,3);SH.pos=A.from+(A.to-A.from)*e;if(k>=1)SH.anim=null}
+  shRender();
+  if(SH.anim)SH.raf=requestAnimationFrame(shFrame);
+}
+function shKick(){if(!SH.raf)SH.raf=requestAnimationFrame(shFrame)}
+function shGo(to,ms){
+  const n=SH.list.length;if(!n)return;to=Math.max(0,Math.min(n-1,Math.round(to)));
+  const d=Math.abs(to-SH.pos);
+  SH.anim={from:SH.pos,to,t0:performance.now(),d:ms!=null?ms:Math.min(1100,220+170*Math.sqrt(d))};shKick();
+}
+function shCap(on){
+  const c=SH.list[Math.round(SH.pos)];clearTimeout(SH.capT);
+  if(on&&c){$("sh-album").textContent=c.album;$("sh-artist").textContent=c.artist;SH.capT=setTimeout(()=>shCap(false),2600)}
+  $("sh-cap").classList.toggle("on",!!on&&!!c);
+}
+async function shPlay(){
+  const c=Math.round(SH.pos),a=SH.list[c];if(!a)return;
+  const e=SH.els.get(c);if(e){e.classList.add("go");setTimeout(()=>e.classList.remove("go"),900)}
+  try{await api("/api/v1/replaceAndPlay",{item:{uri:a.uri,type:"folder",title:a.album}});toast("Playing "+a.album);refresh();setTimeout(shKick,900)}
+  catch(err){toast(err.message)}
+}
+function shHint(){const h=$("sh-hint");if(!h.classList.contains("gone")){h.classList.add("gone");ls.set("shelfhint","1")}}
+/* pointer: drag to move (a fling carries on), tap a side cover to bring it round, tap the front one for its
+ * name, two taps to play it */
+(()=>{
+  const st=$("sh-stage");
+  st.addEventListener("pointerdown",e=>{
+    if(!SH.list.length||(e.pointerType==="mouse"&&e.button!==0))return;
+    SH.anim=null;const ce=e.target.closest(".sh-c");
+    SH.touched=Date.now();SH.drag={x:e.clientX,y:e.clientY,p0:SH.pos,moved:false,hits:[[performance.now(),SH.vert?e.clientY:e.clientX]],i:ce?+ce.dataset.i:-1,id:e.pointerId};
+    st.setPointerCapture(e.pointerId);
+  });
+  st.addEventListener("pointermove",e=>{
+    const D=SH.drag;if(!D||e.pointerId!==D.id)return;
+    const dx=SH.vert?e.clientY-D.y:e.clientX-D.x;          /* along the shelf */
+    if(!D.moved&&Math.abs(e.clientX-D.x)<7&&Math.abs(e.clientY-D.y)<7)return;
+    SH.touched=Date.now();
+    if(!D.moved){D.moved=true;st.classList.add("drag");shCap(false);shHint()}
+    const n=SH.list.length;let p=D.p0-dx/(SH.size*0.42);
+    if(p<0)p=p/3;else if(p>n-1)p=n-1+(p-n+1)/3;                 /* a little give at the ends */
+    SH.pos=p;D.hits.push([performance.now(),SH.vert?e.clientY:e.clientX]);if(D.hits.length>6)D.hits.shift();shKick();
+  });
+  const up=e=>{
+    const D=SH.drag;if(!D||e.pointerId!==D.id)return;SH.drag=null;st.classList.remove("drag");
+    if(D.moved){
+      const h=D.hits,a=h[0],b=h[h.length-1],dt=Math.max(16,b[0]-a[0]);
+      let v=e.timeStamp-b[0]>120?0:-(b[1]-a[1])/dt/(SH.size*0.42)*1000;   /* covers a second */
+      v=Math.max(-60,Math.min(60,v));
+      shGo(SH.pos+v*0.3);return;
+    }
+    if(e.type==="pointercancel")return;
+    const c=Math.round(SH.pos);
+    if(D.i>=0&&D.i!==c){shGo(D.i);return}
+    if(D.i<0)return;
+    const now=performance.now();
+    if(now-SH.tapT<330){SH.tapT=0;clearTimeout(SH.tapW);shCap(false);shHint();shPlay();return}
+    SH.tapT=now;clearTimeout(SH.tapW);SH.tapW=setTimeout(()=>{SH.tapT=0;shCap(true);shHint()},300);
+  };
+  st.addEventListener("pointerup",up);st.addEventListener("pointercancel",up);
+  st.addEventListener("dblclick",e=>e.preventDefault());
+  let wt=0;
+  st.addEventListener("wheel",e=>{
+    if(!SH.list.length)return;e.preventDefault();SH.anim=null;SH.touched=Date.now();
+    const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+    SH.pos=Math.max(0,Math.min(SH.list.length-1,SH.pos+d/(e.deltaMode?3:SH.size*0.5)));shKick();shCap(false);shHint();
+    clearTimeout(wt);wt=setTimeout(()=>shGo(SH.pos),140);
+  },{passive:false});
+  document.addEventListener("keydown",e=>{
+    if(!$("shelf").classList.contains("on")||document.querySelector(".veil.on"))return;
+    SH.touched=Date.now();
+    const c=Math.round(SH.anim?SH.anim.to:SH.pos),k=e.key;
+    if(k==="ArrowRight"||k==="ArrowDown")shGo(c+1,240);else if(k==="ArrowLeft"||k==="ArrowUp")shGo(c-1,240);
+    else if(k==="PageDown")shGo(c+10);else if(k==="PageUp")shGo(c-10);
+    else if(k==="Home")shGo(0);else if(k==="End")shGo(SH.list.length-1);
+    else if(k==="Enter"||k===" ")shPlay();else if(k==="Escape")shClose();else return;
+    e.preventDefault();
+  });
+  /* the A-Z strip: touch or slide along it to jump */
+  const az=$("sh-az"),bub=$("sh-bubble");let azOn=false;
+  const pick=e=>{const r=az.getBoundingClientRect(),sp=az.children;if(!sp.length)return;
+    const k=Math.max(0,Math.min(sp.length-1,Math.floor((e.clientX-r.left)/r.width*sp.length))),L=sp[k].textContent;
+    bub.textContent=L;bub.classList.add("on");
+    let i=SH.letters[L];if(i==null){const ks=Object.keys(SH.letters);const nx=ks.find(x=>x>L);i=nx!=null?SH.letters[nx]:SH.list.length-1}
+    if(Math.round(SH.pos)!==i){SH.anim=null;SH.pos=i;shKick()}};
+  az.addEventListener("pointerdown",e=>{if(!SH.list.length)return;azOn=true;SH.touched=Date.now();az.setPointerCapture(e.pointerId);shCap(false);shHint();pick(e)});
+  az.addEventListener("pointermove",e=>{if(azOn)pick(e)});
+  const azUp=()=>{if(!azOn)return;azOn=false;setTimeout(()=>bub.classList.remove("on"),350)};
+  az.addEventListener("pointerup",azUp);az.addEventListener("pointercancel",azUp);
+  window.addEventListener("resize",()=>{if($("shelf").classList.contains("on")){shSize();shKick()}});
+})();
+function shLetters(){
+  SH.letters={};SH.list.forEach((a,i)=>{const L=shLetter(a);if(SH.letters[L]==null)SH.letters[L]=i});
+  const az=$("sh-az");az.innerHTML="";
+  "#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(L=>{const s=document.createElement("span");s.textContent=L;if(SH.letters[L]==null)s.className="off";az.append(s)});
+}
+function shMsg(t,sub){const m=$("sh-msg");m.innerHTML="";if(t){m.textContent=t;if(sub){const s=document.createElement("small");s.textContent=sub;m.append(s)}}m.classList.toggle("on",!!t)}
+async function shLoad(keepKey){
+  let r;try{r=await api("/api/v1/albums")}catch(e){shMsg("Couldn't get the albums",e.message);return}
+  const busy=r.state&&r.state!=="idle";
+  SH.list=r.albums||[];SH.loaded=Date.now();SH.count=r.count;SH.covers=r.covers;
+  for(const e of SH.els.values())e.remove();SH.els.clear();SH.last="";
+  shLetters();
+  if(!SH.list.length)shMsg(busy?"Finding your albums…":"No albums yet",busy?r.doing:"Put music on the SD card, or start a music server on your network.");
+  else shMsg("");
+  let i=-1;const want=keepKey||ls.get("shelf");
+  if(keepKey==null){i=shNowIndex()}
+  if(i<0&&want)i=SH.list.findIndex(a=>a.k===want);
+  SH.pos=Math.max(0,i);SH.anim=null;shSize();shKick();
+  clearTimeout(SH.poll);if(busy)SH.poll=setTimeout(shWatch,4000);
+}
+async function shWatch(){                                      /* while the player is still finding albums */
+  if(!$("shelf").classList.contains("on"))return;
+  let r=null;try{r=await api("/api/v1/albums?status=1")}catch(e){}
+  if(r&&r.state!=="idle")SH.waitBusy=0;
+  const waiting=r&&r.state==="idle"&&SH.waitBusy&&Date.now()-SH.waitBusy<20000;   /* asked to look again: not started yet */
+  const grown=r&&(r.count!==SH.count||r.covers!==SH.covers)&&(!SH.list.length||Date.now()-SH.loaded>20000);
+  if(r&&!waiting&&(r.state==="idle"||grown)){SH.waitBusy=0;const c=SH.list[Math.round(SH.pos)];await shLoad(c?c.k:"");return}
+  if(r&&!SH.list.length)shMsg("Finding your albums…",r.doing);
+  SH.poll=setTimeout(shWatch,4000);
+}
+/* left somewhere else for 30 s without a touch: back to the album playing */
+setInterval(()=>{
+  if(!$("shelf").classList.contains("on")||SH.drag||SH.anim||SH.tapT||!SH.list.length)return;
+  if(Date.now()-(SH.touched||0)<30000)return;
+  const i=shNowIndex();if(i>=0&&i!==Math.round(SH.pos))shGo(i);
+},2000);
+function shOpen(){
+  SH.touched=Date.now();
+  $("shelf").classList.add("on");document.body.style.overflow="hidden";
+  if(ls.get("shelfhint"))$("sh-hint").classList.add("gone");
+  history.pushState({shelf:1},"");
+  shSize();
+  if(!SH.list.length||Date.now()-SH.loaded>120000)shLoad();else{const i=shNowIndex();if(i>=0)SH.pos=i;shKick()}
+  $("sh-stage").focus({preventScroll:true});
+}
+function shClose(fromHistory){
+  if(!$("shelf").classList.contains("on"))return;
+  $("shelf").classList.remove("on");document.body.style.overflow="";clearTimeout(SH.poll);shCap(false);
+  if(!fromHistory&&history.state&&history.state.shelf)history.back();
+}
+$("albkey").onclick=shOpen;
+$("sh-close").onclick=()=>shClose();
+/* tap: look for new albums; hold (1 s): make every cover again too (step 44b) */
+async function shAgain(covers){
+  try{await api("/api/v1/albums",{action:covers?"covers":"refresh"});toast(covers?"Making the covers again…":"Looking for new albums…");
+    SH.waitBusy=Date.now();clearTimeout(SH.poll);SH.poll=setTimeout(shWatch,4000)}
+  catch(e){toast(e.message)}}
+{ let held=0,timer=0;
+  const btn=$("sh-again");
+  btn.addEventListener("pointerdown",()=>{held=0;clearTimeout(timer);timer=setTimeout(()=>{held=1;shAgain(true)},1000)});
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>btn.addEventListener(ev,()=>clearTimeout(timer)));
+  btn.addEventListener("contextmenu",e=>e.preventDefault());           /* a long touch isn't a menu */
+  btn.onclick=()=>{if(held){held=0;return}shAgain(false)};
+}
+window.addEventListener("popstate",()=>shClose(true));
+
+/* ---- start */
+(async()=>{
+  poll();
+  const n=await quick("/api/v1/network",4000);          /* came through the setup network: straight to Wi-Fi */
+  if(n){NET=n;showName(n);if(viaSetup()){openSettings("setup");$("net-find").click()}}
+  let srcs=[];
+  try{const r=await api("/api/v1/browse");srcs=((r.navigation||{}).lists||[]).map(x=>x.uri)}catch(e){}
+  if(srcs.length)document.querySelector('#tabs button[data-uri="/usb"]').disabled=!srcs.includes("/usb");
+  const saved=ls.get("uri")||"/sdcard";
+  const t=saved.startsWith("/usb")?"/usb":saved.startsWith("upnp")?"upnp":saved.startsWith("radio")?"radio":saved.startsWith("playlists")?"playlists":"/sdcard";
+  setTab(t);open(saved);
+})();
+/* ---- step 63: the sound column on wide screens. The same settings as Settings' sound page, kept in step with it:
+ * the Settings functions are wrapped so either side redraws both. */
+const qsWide=matchMedia("(min-width:1280px)");
+let QD=null;                                      /* the last /api/v1/dac answer: the DAC filter's state */
+function qsShow(){
+  if(EQ){const e=EQ,n=e.left.filter(f=>f.on).length,m=e.same?0:e.right.filter(f=>f.on).length;
+    for(const k of $("qs-eq").children)k.classList.toggle("sel",(k.dataset.on==="1")===!!e.on);
+    const cur=(e.memories||[]).find(x=>x&&x.current);
+    $("qs-eq-1").textContent=(cur?cur.name+" · ":"")+(e.same?n+(n===1?" filter":" filters"):n+" left, "+m+" right")+" · preamp "+db(e.preamp);
+    const box=$("qs-mems");box.innerHTML="";
+    (e.memories||[]).forEach((x,i)=>{if(!x)return;const k=document.createElement("button");k.className="key"+(x.current?" sel":"");
+      k.textContent=x.name;k.title="Use memory "+(i+1);k.onclick=()=>eqMemLoad(i);box.append(k)})}
+  if(XF){for(const k of $("qs-xf").children)k.classList.toggle("sel",k.dataset.l===XF.level);
+    $("qs-xf-1").textContent=XF.level==="off"?"Off: left and right kept apart":XFWORD[XF.level]+" crossfeed is on"+(XF.active?"":" · starts with the music")}
+  if(NM){for(const k of $("qs-lv").children)k.classList.toggle("sel",k.dataset.m===NM.mode);
+    $("qs-lv-1").textContent=NM.mode==="off"?"Off: every track as recorded":NM.now?"This track: "+nmDoes(NM.now.db):NMWORD[NM.mode]+" mode"}
+  const fon=QD&&QD.output==="i2s"&&QD.volHw&&QD.filter>0;
+  for(const k of $("qs-flt").children){k.disabled=!fon;k.classList.toggle("sel",!!fon&&+k.dataset.f===QD.filter)}
+  $("qs-flt-1").textContent=fon?(FLT[QD.filter]||"").split(":")[0]:"Only for the Tone2 on I2S, while its serial link answers";
+}
+{const a=xfShow;xfShow=function(){a();qsShow()}}
+{const a=nmShow;nmShow=function(){a();qsShow()}}
+{const a=eqShow;eqShow=function(){a();qsShow()}}
+{const a=showFlt;showFlt=function(d){QD=d;a(d);qsShow()}}
+for(const k of $("qs-eq").children)k.onclick=async()=>{const want=k.dataset.on==="1";
+  try{EQ=await api("/api/v1/eq",{on:want});eqShow();toast(want?"Room correction on":"Room correction off")}catch(x){toast(x.message)}};
+for(const k of $("qs-xf").children)k.onclick=async()=>{
+  try{XF=await api("/api/v1/crossfeed",{level:k.dataset.l});xfShow();toast("Crossfeed: "+XFWORD[k.dataset.l])}catch(e){toast(e.message)}};
+for(const k of $("qs-lv").children)k.onclick=()=>{setNorm({mode:k.dataset.m});toast("Level normalisation: "+NMWORD[k.dataset.m])};
+for(const k of $("qs-flt").children)k.onclick=async()=>{
+  try{const d=await api("/api/v1/output",{filter:+k.dataset.f});showFlt(d);toast("DAC filter: "+k.textContent)}catch(x){toast(x.message)}};
+$("qs-edit").onclick=()=>$("eq-edit").click();
+$("qs-all").onclick=()=>openSettings();
+/* kept fresh while it's on screen: one request at a time (the player takes only three connections) */
+async function qsLoad(){
+  if(!qsWide.matches||document.hidden)return;
+  if(!isOn("eqst"))await loadEq();
+  await loadXf();await loadNorm();
+  const d=await quick("/api/v1/dac",4000);if(d)showFlt(d);
+}
+qsLoad();setInterval(qsLoad,10000);qsWide.addEventListener("change",qsLoad);
+/* ---- the MusicBrainz contact (Player setup > Album covers) */
+let MBC=null;
+function mbShow(){
+  const m=MBC;if(!m)return;
+  $("mb-1").textContent=m.contact?"Contact for MusicBrainz: "+m.contact:"No contact for MusicBrainz";
+  $("mb-2").textContent=m.contact?(m.saved?"Saved on the player":"From config.h, when this firmware was built"):
+    "Covers are still looked up, but MusicBrainz may slow down or refuse lookups without one";
+  if(document.activeElement!==$("mb-in"))$("mb-in").value=m.saved?m.contact:"";
+}
+async function loadMb(){try{MBC=await api("/api/v1/musicbrainz");mbShow()}catch(e){$("mb-1").textContent="Album covers: no answer";$("mb-2").textContent=""}}
+$("mb-save").onclick=async()=>{
+  const v=$("mb-in").value.trim();
+  try{MBC=await api("/api/v1/musicbrainz",{contact:v});$("mb-in").blur();mbShow();toast(v?"MusicBrainz contact saved":"MusicBrainz contact removed")}catch(e){toast(e.message)}};
+$("mb-in").onkeydown=e=>{if(e.key==="Enter")$("mb-save").click()};
+</script>
+</body>
+</html>

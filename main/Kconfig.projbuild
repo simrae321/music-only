@@ -1,0 +1,17 @@
+menu "Music Only"
+
+    # The board: the Waveshare ESP32-P4-WIFI6-POE-ETH (no screen: web page only). The code also knows
+    # an earlier 7-inch touchscreen board's id, only so that web updates refuse its firmware.
+    config MEDIA_BOARD_POE_ETH
+        bool
+        default y
+
+    config MEDIA_HOSTNAME
+        string "Network name (opened as <name>.local)"
+        default "music-only"
+        help
+            The player's name on your network, http://<name>.local/, until it's given a name of
+            its own in Settings on its web page (then the network name follows that: "Lounge"
+            is http://lounge.local/).
+
+endmenu

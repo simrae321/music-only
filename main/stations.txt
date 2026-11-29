@@ -1,0 +1,26 @@
+# Your own internet radio stations. Keep this file at the top of the SD card
+# (or USB drive) as stations.txt; the Radio tab re-reads it each time you open it.
+#
+# One station per line:   Name | address
+# The address can be the stream itself or a .pls / .m3u playlist link.
+# MP3, AAC, FLAC and Ogg streams work; BBC national stations (.m3u8 / .mpd)
+# come in a later update. Lines starting with # are ignored.
+#
+# Folders: a line in square brackets puts the stations below it in a folder.
+#   [Jazz]       a folder called Jazz
+#   [UK/BBC]     a folder BBC inside a folder UK
+#   []           back to the top level
+# Radio Paradise always has its own folder.
+
+[UK]
+Classic FM | http://media-the.musicradio.com/ClassicFM
+Radio Caroline | http://sc2.radiocaroline.net:10558/listen.pls
+
+[UK/BBC]
+BBC World Service | http://stream.live.vc.bbcmedia.co.uk/bbc_world_service
+
+[Chill]
+SomaFM Groove Salad | http://somafm.com/groovesalad.pls
+
+[Lossless]
+Naim Classical (FLAC) | https://mscp3.live-streams.nl:8252/class-flac.flac
