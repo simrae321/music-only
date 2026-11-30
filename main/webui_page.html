@@ -168,7 +168,8 @@ main{max-width:520px;margin:0 auto}
   main{grid-template-columns:440px 1fr 330px}
   #snd{display:block;overflow:auto;padding:12px 18px 40px;border-left:1px solid var(--alu-lo);box-shadow:inset 1px 0 0 var(--alu-hi)}
 }
-#snd .qs-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 0;font-weight:600;font-size:15px}
+#snd .qs-h{display:flex;justify-content:space-between;align-items:center;margin:16px 0 0;font-weight:600;font-size:15px}
+#snd .qs-mini{height:28px;padding:0 12px;font-size:12px;font-weight:600}
 #snd .qs-h:first-child{margin-top:4px}
 #snd .qs-s{font-size:12px;color:var(--engrave-soft);margin-top:3px;min-height:1.2em}
 #snd .eqtabs{margin-top:8px}#snd .eqtabs .key,#snd .memkeys .key{height:34px;font-size:13px}
@@ -445,7 +446,7 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <ul id="list"></ul>
 </section>
 <section id="snd" aria-label="Sound settings">
-  <div class="qs-h engr"><span>Room correction</span></div>
+  <div class="qs-h engr"><span>Room correction</span><button class="key qs-mini" id="qs-edit" title="Edit the room-correction filters">Edit filters…</button></div>
   <div class="qs-s" id="qs-eq-1">&nbsp;</div>
   <div class="eqtabs" id="qs-eq"><button class="key" data-on="0">Off</button><button class="key" data-on="1">On</button></div>
   <div class="memkeys" id="qs-mems"></div>
@@ -461,7 +462,7 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <div class="qs-h engr"><span>DAC filter</span></div>
   <div class="qs-s" id="qs-flt-1">&nbsp;</div>
   <div class="fltkeys" id="qs-flt"><button class="key" data-f="1">Linear fast</button><button class="key" data-f="2">Linear slow</button><button class="key" data-f="3">Min. fast</button><button class="key" data-f="4">Min. slow</button><button class="key" data-f="5">Apodizing</button><button class="key" data-f="7">Hybrid</button><button class="key" data-f="8">Brick-wall</button></div>
-  <div class="qs-more"><button class="key" id="qs-edit">Edit filters…</button><button class="key" id="qs-all">All sound settings…</button></div>
+  <div class="qs-more"><button class="key" id="qs-all">All sound settings…</button></div>
 </section>
 </main>
 
