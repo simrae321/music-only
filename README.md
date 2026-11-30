@@ -80,7 +80,7 @@ Everything is controlled from a self-hosted web page on any phone, tablet or com
 
    The first build downloads Espressif's components into `managed_components/`. The board's
    configuration is in `sdkconfig`.
-4. **Open the player:** browse to `http://music-only.local/`, or to the address shown on the monitor.
+4. **Open the player:** browse to `http://music-only.local/`.
    Under **Settings → Player setup → Album covers**, enter an email or web address for MusicBrainz.
    It asks every application that looks up album covers for a way to reach its owner.
 
