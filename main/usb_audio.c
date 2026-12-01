@@ -15,6 +15,7 @@
 #include "eq.h"
 #include "xfeed.h"
 #include "usb_audio.h"
+#include "usb_mic.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -702,8 +703,9 @@ static void dac_open(uint8_t addr)
 
     bool got_cfg = usb_host_get_active_config_descriptor(s_dev, &cd) == ESP_OK;
     if (!got_cfg || !parse_uac2(cd, &s_uac)) {
-        /* Not ours (a USB drive or a hub, say): close quietly unless it claims to be audio. */
-        if (got_cfg && has_audio_interface(cd)) ua_log("'%s' is an audio device this player can't drive (not UAC2)", prod);
+        /* Not ours (a USB drive, a hub or a microphone, say): close quietly unless it's a
+         * playback device we can't drive. Microphones are usb_mic.c's. */
+        if (got_cfg && has_audio_interface(cd) && !usb_mic_is_input_only(cd)) ua_log("'%s' is an audio device this player can't drive (not UAC2)", prod);
         usb_host_device_close(s_client, s_dev);
         s_dev = NULL;
         return;
