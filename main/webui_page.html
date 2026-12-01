@@ -1458,6 +1458,9 @@ function msFitShow(){
     d.textContent=(ch==="left"?"Left":"Right")+": "+(f.filters.map(F=>Math.round(F.fc)+" Hz "+(F.gain>0?"+":"−")+Math.abs(F.gain).toFixed(1)+" dB Q "+F.q.toFixed(1)).join(" · ")||"none");
     box.append(d)}
   if(!MSFIT.left||!MSFIT.right)sum.push("Only one speaker was measured: its filters will be used for both.");
+  const none=!["left","right"].some(ch=>MSFIT[ch]&&MSFIT[ch].filters.length);
+  if(none)sum.push("Nothing stands out enough to correct with these choices: try a higher range, or Small boosts too.");
+  $("ms-use").disabled=none;$("ms-keep").parentNode.hidden=none;$("ms-memname").hidden=none;
   $("ms-fitsum").textContent=sum.join(" ");
   if(!$("ms-memname").value){const d=new Date();$("ms-memname").value="Room "+d.getDate()+" "+d.toLocaleString("en-GB",{month:"short"})}
   msPlot();
@@ -1478,6 +1481,7 @@ $("ms-fit").onclick=()=>{
     $("ms-fit").disabled=false;$("ms-fit").textContent="Work out the filters";msFitShow()},30)};
 $("ms-use").onclick=async()=>{
   if(!MSFIT)return;$("ms-err").textContent="";
+  if(!["left","right"].some(ch=>MSFIT[ch]&&MSFIT[ch].filters.length)){$("ms-err").textContent="There are no filters to use.";return}
   const L=(MSFIT.left||MSFIT.right).filters,R=(MSFIT.right||MSFIT.left).filters,same=!(MSFIT.left&&MSFIT.right);
   const body={on:true,same,preampAuto:true,left:L,right:same?L:R};
   if($("ms-keep").checked){
