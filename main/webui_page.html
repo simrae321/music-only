@@ -659,7 +659,7 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <div class="hint" id="ms-listnote">Ticked measurements are averaged (the thick lines): measure from a few places around your seat for a truer picture.</div>
   <div class="keys" style="margin-top:10px"><button class="key" id="ms-dl">Download the averages</button><button class="key" id="ms-clear">Clear all</button></div>
   <div class="sect">Correction</div>
-  <div class="hint">Works out room-correction filters from the ticked measurements made without it (the solid lines). Most of what a room does wrong is too much bass at a few notes; cutting those is safe. Filling dips takes power and seldom works, so boosts are kept small.</div>
+  <div class="hint">Works out room-correction filters from the ticked measurements made without it (the solid lines). Most of what a room does wrong is too much bass at a few notes; cutting those is safe. Filling dips takes power and seldom works, so boosts are kept small. Where your speakers (or the microphone) are light in the bass overall, only the peaks that stand out are cut: the bass isn't lifted as a whole.</div>
   <div class="eqtabs" id="ms-tg"><button class="key" data-b="0">Flat</button><button class="key" data-b="3">Bass +3 dB</button><button class="key" data-b="6">Bass +6 dB</button></div>
   <div class="eqtabs" id="ms-rg"><button class="key" data-f="300">To 300 Hz</button><button class="key" data-f="500">To 500 Hz</button><button class="key" data-f="1000">To 1 kHz</button><button class="key" data-f="20000">All</button></div>
   <div class="eqtabs" id="ms-bo"><button class="key" data-m="0">Cuts only</button><button class="key" data-m="3">Small boosts too</button></div>
@@ -1355,7 +1355,7 @@ async function loadMs(){
 }
 /* ---- working out room correction (step 3) from the averaged measurements. A response is 480 levels on
  * the 1/48-octave grid (MSF). The target is flat (or with a bass lift) at the response's own level between
- * 250 Hz and 2.5 kHz. Filters (peaking) go where the response is furthest above the target; boosts only
+ * 250 Hz and 2.5 kHz, but no higher than the response's broad (1-octave) trend. Filters (peaking) go where the response is furthest above the target; boosts only
  * if allowed, gentle and smaller. Then all of them are adjusted together to make the error smallest:
  * peaks count fully, dips at a third (narrow dips are cancellations that EQ can't fill), and any effect
  * outside the range counts against them. Never below the speaker's own bass roll-off. */
@@ -1363,10 +1363,16 @@ function msTarget(f,bass){return bass*1/(1+Math.pow(f/120,2))}
 function msFit(resp,opt){
   const N=480,fs=48000,maxN=opt.maxN||10,maxBoost=opt.boost||0,fmax=opt.fmax||500;
   let s=0,n=0;MSF.forEach((f,k)=>{if(f>=250&&f<=2500){s+=resp[k];n++}});const level=n?s/n:0;
-  const tgt=MSF.map(f=>level+msTarget(f,opt.bass||0));
-  /* the bass roll-off: from 200 Hz down while within 6 dB of the target (1/3-octave smoothed) */
-  const r3=resp.map((_,k)=>{let a=0,m=0;for(let j=Math.max(0,k-8);j<=Math.min(N-1,k+8);j++){a+=Math.pow(10,resp[j]/10);m++}return 10*Math.log10(a/m)});
-  let klo=MSF.findIndex(f=>f>=200);while(klo>0&&r3[klo-1]>=tgt[klo-1]-6)klo--;
+  /* the response's broad trend (1-octave power average). Where it runs below the target (a bass-light
+   * speaker, a microphone that rolls off) the target follows it: only the peaks standing up out of it are
+   * cut, rather than the whole region being lifted. Where it runs above (a boomy hump) the target holds. */
+  const sm=(h)=>resp.map((_,k)=>{let a=0,m=0;for(let j=Math.max(0,k-h);j<=Math.min(N-1,k+h);j++){a+=Math.pow(10,resp[j]/10);m++}return 10*Math.log10(a/m)});
+  const trend=sm(24),r3=sm(8);
+  const tgt=MSF.map((f,k)=>Math.min(level+msTarget(f,opt.bass||0),trend[k]));
+  /* the bass roll-off: from 200 Hz down while the 1/3-octave curve stays within 6 dB of the bass's own
+   * typical level (the median from 50 to 200 Hz) */
+  const bassLv=(()=>{const v=[];MSF.forEach((f,k)=>{if(f>=50&&f<=200)v.push(r3[k])});v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:level})();
+  let klo=MSF.findIndex(f=>f>=200);while(klo>0&&trend[klo-1]>=Math.min(bassLv,level)-6)klo--;   /* the trend: one deep notch isn't a roll-off */
   const khi=Math.min(N-1,MSF.findIndex(f=>f>=fmax)<0?N-1:MSF.findIndex(f=>f>=fmax));
   const flo=MSF[klo],fhi=MSF[khi],blo=Math.max(40,flo*1.5),bhi=Math.min(fhi,5000);   /* where boosts may go */
   const inb=k=>k>=klo&&k<=khi,near=k=>MSF[k]>=flo/1.5&&MSF[k]<=fhi*1.5;
@@ -1378,6 +1384,8 @@ function msFit(resp,opt){
     return c/Math.max(1,m)};
   const lim=F=>{F.fc=F.gain>0?Math.max(blo,Math.min(bhi,F.fc)):Math.max(flo/1.2,Math.min(fhi*1.2,F.fc));F.q=Math.max(0.5,Math.min(F.gain>0?2:10,F.q));
     F.gain=Math.max(-15,Math.min(maxBoost,F.gain));return F};
+  /* a boost may not sit within a quarter octave of a cut (they'd just fight) */
+  const apart=i=>{const F=filt[i];return filt.every((G,j)=>j===i||(F.gain>0)===(G.gain>0)||Math.abs(Math.log2(F.fc/G.fc))>=0.25)};
   const refine=rounds=>{
     for(let r=0;r<rounds;r++){let better=false;
       for(let i=0;i<filt.length;i++){
@@ -1388,25 +1396,36 @@ function msFit(resp,opt){
           const c0=cost(Array.from(tot,(x,k)=>x+od[k]));
           F[p]=p==="gain"?old+v:old*v;lim(F);const nd=fdb(F);
           const c1=cost(Array.from(tot,(x,k)=>x+nd[k]));
-          if(c1<c0-1e-6){cur[i]=nd;better=true;for(let k=0;k<N;k++)tot[k]+=nd[k]}
+          if(c1<c0-1e-6&&apart(i)){cur[i]=nd;better=true;for(let k=0;k<N;k++)tot[k]+=nd[k]}
           else{F[p]=old;for(let k=0;k<N;k++)tot[k]+=od[k]}}}
       if(!better)break}};
   const skip=new Set();                               /* spots where a filter didn't help */
-  for(let tries=0;tries<maxN*3&&filt.length<maxN;tries++){
-    let best=-1,bv=0;
-    for(let k=klo;k<=khi;k++){if(skip.has(k))continue;const e=resp[k]+tot[k]-tgt[k],w=e>0?e:(maxBoost>0&&MSF[k]>=blo&&MSF[k]<=bhi?-e*0.5:0);if(w>bv){bv=w;best=k}}
-    if(best<0||bv<1.0)break;
-    const e0=resp[best]+tot[best]-tgt[best],sg=Math.sign(e0),err=k=>resp[k]+tot[k]-tgt[k];
-    let a=best,b=best;while(a>klo&&sg*err(a-1)>Math.abs(e0)/2)a--;while(b<khi&&sg*err(b+1)>Math.abs(e0)/2)b++;
-    const bw=Math.max(1/24,Math.log2(MSF[b]/MSF[a])),Q=Math.sqrt(Math.pow(2,bw))/(Math.pow(2,bw)-1);
-    const F=lim({type:"PK",on:true,fc:MSF[best],gain:-e0,q:Q});
-    const d=fdb(F),before=cost(Array.from(tot));
-    filt.push(F);cur.push(d);for(let k=0;k<N;k++)tot[k]+=d[k];
-    refine(6);
-    if(Math.abs(F.gain)<0.5||cost(Array.from(tot))>before-0.01){
-      const i=filt.indexOf(F),dd=cur[i];filt.splice(i,1);cur.splice(i,1);for(let k=0;k<N;k++)tot[k]-=dd[k];
-      for(let k=Math.max(klo,best-8);k<=Math.min(khi,best+8);k++)skip.add(k)}   /* a 1/3 octave around it */
-  }
+  const place=boosts=>{                               /* cuts first; then (if allowed) boosts, away from the cuts */
+    for(let tries=0;tries<maxN*3&&filt.length<maxN;tries++){
+      let best=-1,bv=0;
+      for(let k=klo;k<=khi;k++){if(skip.has(k))continue;const e=resp[k]+tot[k]-tgt[k];
+        const w=boosts?(e<0&&MSF[k]>=blo&&MSF[k]<=bhi&&filt.every(G=>G.gain>0||Math.abs(Math.log2(MSF[k]/G.fc))>=0.25)?-e*0.5:0):(e>0?e:0);
+        if(w>bv){bv=w;best=k}}
+      if(best<0||bv<1.0)break;
+      const e0=resp[best]+tot[best]-tgt[best],sg=Math.sign(e0),err=k=>resp[k]+tot[k]-tgt[k];
+      let a=best,b=best;while(a>klo&&sg*err(a-1)>Math.abs(e0)/2)a--;while(b<khi&&sg*err(b+1)>Math.abs(e0)/2)b++;
+      const bw=Math.max(1/24,Math.log2(MSF[b]/MSF[a])),Q=Math.sqrt(Math.pow(2,bw))/(Math.pow(2,bw)-1);
+      const F=lim({type:"PK",on:true,fc:MSF[best],gain:-e0,q:Q});
+      const d=fdb(F),before=cost(Array.from(tot));
+      filt.push(F);cur.push(d);for(let k=0;k<N;k++)tot[k]+=d[k];
+      refine(6);
+      if(Math.abs(F.gain)<0.5||cost(Array.from(tot))>before-0.01){
+        const i=filt.indexOf(F),dd=cur[i];filt.splice(i,1);cur.splice(i,1);for(let k=0;k<N;k++)tot[k]-=dd[k];
+        for(let k=Math.max(klo,best-8);k<=Math.min(khi,best+8);k++)skip.add(k)}   /* a 1/3 octave around it */
+    }};
+  place(false);
+  if(maxBoost>0){skip.clear();place(true)}
+  /* two filters of the same kind on nearly the same note: one will do */
+  for(let i=0;i<filt.length;i++)for(let j=filt.length-1;j>i;j--){
+    const A=filt[i],B=filt[j];
+    if((A.gain>0)!==(B.gain>0)||Math.abs(Math.log2(A.fc/B.fc))>1/12)continue;
+    A.gain+=B.gain;A.q=Math.sqrt(A.q*B.q);lim(A);for(let k=0;k<N;k++)tot[k]-=cur[i][k]+cur[j][k];
+    filt.splice(j,1);cur.splice(j,1);cur[i]=fdb(A);for(let k=0;k<N;k++)tot[k]+=cur[i][k]}
   refine(30);
   /* drop any filter the others can do without: removed, the rest re-adjusted, kept out if hardly worse */
   for(let i=filt.length-1;i>=0;i--){
