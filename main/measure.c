@@ -104,7 +104,7 @@ static void fft(cpx *a, int n, bool inverse)
                 wr = cos(a2); wi = sin(a2);
             }
         }
-        if (len >= 4096) vTaskDelay(1);              /* let others run */
+        vTaskDelay(1);                               /* let others run */
     }
     if (inverse) { float s = 1.0f / n; for (int i = 0; i < n; i++) { a[i].re *= s; a[i].im *= s; } }
 }
@@ -381,7 +381,8 @@ bool measure_start(int ch, int level_db, char *why, int cap)
     s_req_ch = ch;
     s_req_level = level_db;
     set_msg(MS_BUSY, 0, "Stopping the music…");
-    if (xTaskCreate(measure_task, "measure", 6144, NULL, 3, NULL) != pdPASS) {
+    /* priority 1: below the web server (2), so the page keeps getting answers during the sums */
+    if (xTaskCreate(measure_task, "measure", 6144, NULL, 1, NULL) != pdPASS) {
         set_msg(MS_FAILED, 0, "Couldn't start");
         snprintf(why, cap, "Out of memory");
         return false;
