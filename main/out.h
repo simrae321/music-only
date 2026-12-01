@@ -31,6 +31,9 @@ void out_get_status(ua_status_t *st);             /* the chosen output's */
 void out_get_usb_status(ua_status_t *st);         /* the USB DAC's, whichever is chosen */
 void out_set_tap(ua_tap_fn fn, void *ctx);
 
-/* While true, both outputs send the stream untouched by crossfeed and room correction, and the
- * bit-perfect check looks away: for room measurement's sweeps (measure.h). The volume still applies. */
-extern volatile bool g_out_raw;
+/* While not 0, both outputs leave things out of the stream, and the bit-perfect check looks away: for
+ * room measurement's sweeps (measure.h). OUT_RAW_XFEED: no crossfeed. OUT_RAW_EQ: no room correction.
+ * The volume still applies. */
+#define OUT_RAW_XFEED 1
+#define OUT_RAW_EQ    2
+extern volatile uint8_t g_out_raw;

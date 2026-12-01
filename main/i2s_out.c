@@ -173,8 +173,8 @@ static void out_task(void *arg)
                 s_in_short = false;
             }
             unsigned changed = 0;
-            if (!g_out_raw && got > 0 && xfeed_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
-            if (!g_out_raw && got > 0 && eq_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
+            if (!(g_out_raw & OUT_RAW_XFEED) && got > 0 && xfeed_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
+            if (!(g_out_raw & OUT_RAW_EQ) && got > 0 && eq_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
             if (!s_unity && !tone2_linked()) {    /* digital volume, unless the Tone2's own is in use (step 52) */
                 const int64_t g = s_gain_q30;
                 for (int k = 0; k < 2 * got; k++) s_buf[k] = (int32_t)(((int64_t)s_buf[k] * g) >> 30);
