@@ -4,6 +4,8 @@
  */
 /* The audio output: USB or I2S (out.h). Step 51. */
 #include "out.h"
+
+volatile bool g_out_raw;
 #include "i2s_out.h"
 #include "tone2.h"
 #include "freertos/FreeRTOS.h"

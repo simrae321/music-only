@@ -16,6 +16,7 @@
 #include "xfeed.h"
 #include "usb_audio.h"
 #include "usb_mic.h"
+#include "out.h"                  /* g_out_raw */
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -217,15 +218,15 @@ static void fill_out(usb_transfer_t *t)
             s_in_short = false;
         }
         unsigned changed = 0;
-        if (!s_is_tone && got > 0 && xfeed_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
-        if (!s_is_tone && got > 0 && eq_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
+        if (!s_is_tone && !g_out_raw && got > 0 && xfeed_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
+        if (!s_is_tone && !g_out_raw && got > 0 && eq_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
         const bool unity = s_gain_unity;
         if (!unity) {                                /* digital volume (DACs without their own) */
             const int64_t g = s_gain_q30;
             for (int k = 0; k < 2 * got; k++) s_pcm[k] = (int32_t)(((int64_t)s_pcm[k] * g) >> 30);
             changed |= UA_CHANGED_VOLUME;
         }
-        if (s_tap && !s_is_tone) s_tap(s_pcm, got, changed, s_keep, s_tap_ctx);   /* what's about to be sent */
+        if (s_tap && !s_is_tone && !g_out_raw) s_tap(s_pcm, got, changed, s_keep, s_tap_ctx);   /* what's about to be sent */
         for (int f = 0; f < n; f++) {
             for (int ch = 0; ch < chans; ch++) {
                 uint32_t u = ch < 2 ? ((uint32_t)s_pcm[2 * f + ch] & s_mask) : 0;
