@@ -53,6 +53,7 @@ static char s_msg[96];
 static volatile int s_progress;
 
 static int s_req_ch, s_req_level;
+static bool s_req_eq;
 
 /* the sweep being played (the pull runs in the output's own task or USB callback) */
 static float *s_sweep;
@@ -261,10 +262,10 @@ static bool measure_one(int ch, int level_db, float *rec, int pct0, int pct1, ch
     s_play_pos = 0;
     s_play_ch = ch;
     s_play_len = SWEEP_N + TAIL_MS * RATE / 1000;
-    g_out_raw = true;
+    g_out_raw = OUT_RAW_XFEED | (s_req_eq ? 0 : OUT_RAW_EQ);
     esp_err_t e = out_stream_start(RATE, sweep_pull, NULL);
     if (e != ESP_OK) {
-        g_out_raw = false;
+        g_out_raw = 0;
         snprintf(why, cap, "The DAC wouldn't start at 48 kHz");
         return false;
     }
@@ -275,13 +276,13 @@ static bool measure_one(int ch, int level_db, float *rec, int pct0, int pct1, ch
         s_progress = pct0 + (int)((pct1 - pct0) * 0.6 * fminf(1.0f, (float)s_play_pos / s_play_len));
         if (el > 15000000) {                         /* the pull stopped being called: something took the output */
             out_stream_stop();
-            g_out_raw = false;
+            g_out_raw = 0;
             snprintf(why, cap, "The sweep was interrupted (did the music start?)");
             return false;
         }
     }
     out_stream_stop();
-    g_out_raw = false;
+    g_out_raw = 0;
 
     int n = usb_mic_read(&pos, rec, MEAS_N);
     mic_status_t ms;
@@ -304,6 +305,7 @@ static bool measure_one(int ch, int level_db, float *rec, int pct0, int pct1, ch
     r->clipped = clip;
     r->ch = (uint8_t)ch;
     r->level_db = (int8_t)level_db;
+    r->with_eq = s_req_eq;
     r->when = (uint32_t)(esp_timer_get_time() / 1000000);
     if (r->peak_db - r->noise_db < 12.0f) {
         heap_caps_free(r);
@@ -366,7 +368,7 @@ void measure_init(void)
     }
 }
 
-bool measure_start(int ch, int level_db, char *why, int cap)
+bool measure_start(int ch, int level_db, bool with_eq, char *why, int cap)
 {
     if (!s_lock || !s_res) { snprintf(why, cap, "Out of memory"); return false; }
     if (s_state == MS_BUSY) { snprintf(why, cap, "A measurement is already running"); return false; }
@@ -380,6 +382,7 @@ bool measure_start(int ch, int level_db, char *why, int cap)
     if (level_db > -6) level_db = -6;
     s_req_ch = ch;
     s_req_level = level_db;
+    s_req_eq = with_eq;
     set_msg(MS_BUSY, 0, "Stopping the music…");
     /* priority 1: below the web server (2), so the page keeps getting answers during the sums */
     if (xTaskCreate(measure_task, "measure", 6144, NULL, 1, NULL) != pdPASS) {

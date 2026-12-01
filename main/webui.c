@@ -2385,17 +2385,17 @@ static esp_err_t measure_get_h(httpd_req_t *r)
     meas_t *m = heap_caps_malloc(sizeof(meas_t), MALLOC_CAP_SPIRAM);
     for (int i = 0; m && i < measure_count(); i++) {
         if (!measure_get(i, m)) break;
-        out_f("%s{\"id\":%u,\"ch\":\"%s\",\"level\":%d,\"ago\":%lu,\"peak\":%.1f,\"noise\":%.1f,\"clipped\":%lu,\"delay\":%.1f}",
+        out_f("%s{\"id\":%u,\"ch\":\"%s\",\"level\":%d,\"ago\":%lu,\"peak\":%.1f,\"noise\":%.1f,\"clipped\":%lu,\"delay\":%.1f,\"eq\":%s}",
               i ? "," : "", m->id, m->ch ? "right" : "left", m->level_db,
               (unsigned long)(esp_timer_get_time() / 1000000 - m->when), m->peak_db, m->noise_db,
-              (unsigned long)m->clipped, m->delay_ms);
+              (unsigned long)m->clipped, m->delay_ms, m->with_eq ? "true" : "false");
     }
     free(m);
     out_s("]}");
     return out_end();
 }
 
-/* POST {"start":{"ch":"left"|"right"|"both","level":-20}} | {"delete":id} | {"clear":true}
+/* POST {"start":{"ch":"left"|"right"|"both","level":-20,"eq":false}} | {"delete":id} | {"clear":true}
  *      | {"cal":{"name":"...","db":[MEAS_POINTS numbers]}} | {"cal":null} */
 static esp_err_t measure_post_h(httpd_req_t *r)
 {
@@ -2411,7 +2411,7 @@ static esp_err_t measure_post_h(httpd_req_t *r)
         const char *ch = cJSON_GetStringValue(cJSON_GetObjectItem(x, "ch"));
         cJSON *lv = cJSON_GetObjectItem(x, "level");
         int c = ch && !strcmp(ch, "left") ? 0 : ch && !strcmp(ch, "right") ? 1 : 2;
-        ok = measure_start(c, cJSON_IsNumber(lv) ? lv->valueint : -20, why, sizeof why);
+        ok = measure_start(c, cJSON_IsNumber(lv) ? lv->valueint : -20, cJSON_IsTrue(cJSON_GetObjectItem(x, "eq")), why, sizeof why);
     } else if ((x = cJSON_GetObjectItem(j, "delete")) && cJSON_IsNumber(x)) {
         measure_delete((uint16_t)x->valueint);
     } else if ((x = cJSON_GetObjectItem(j, "clear")) && cJSON_IsTrue(x)) {

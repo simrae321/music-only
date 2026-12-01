@@ -32,6 +32,7 @@ typedef struct {
     uint32_t when;                           /* seconds since start-up */
     float peak_db, noise_db;                 /* the mic: loudest during the sweep, the room before it */
     uint32_t clipped;                        /* mic samples at full scale */
+    bool with_eq;                            /* measured with room correction on (to check it) */
     float delay_ms;                          /* from the sweep leaving to the sound arriving (incl. buffers) */
     int16_t db100[MEAS_POINTS];              /* the response, dB x 100 */
 } meas_t;
@@ -45,8 +46,8 @@ typedef struct {
 void measure_init(void);                     /* after nvs and usb_mic_start() */
 
 /* Starts a measurement in the background. ch: 0 left, 1 right, 2 both (left then right).
- * level_db: the sweep's level, -40..-6 dBFS. Returns false (with a reason) if it can't start. */
-bool measure_start(int ch, int level_db, char *why, int why_cap);
+ * level_db: the sweep's level, -40..-6 dBFS. with_eq: through room correction (to check it). Returns false (with a reason) if it can't start. */
+bool measure_start(int ch, int level_db, bool with_eq, char *why, int why_cap);
 void measure_status(meas_status_t *out);
 
 int measure_count(void);                     /* results kept */

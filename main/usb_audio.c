@@ -218,8 +218,8 @@ static void fill_out(usb_transfer_t *t)
             s_in_short = false;
         }
         unsigned changed = 0;
-        if (!s_is_tone && !g_out_raw && got > 0 && xfeed_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
-        if (!s_is_tone && !g_out_raw && got > 0 && eq_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
+        if (!s_is_tone && !(g_out_raw & OUT_RAW_XFEED) && got > 0 && xfeed_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
+        if (!s_is_tone && !(g_out_raw & OUT_RAW_EQ) && got > 0 && eq_process(s_pcm, got, s_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
         const bool unity = s_gain_unity;
         if (!unity) {                                /* digital volume (DACs without their own) */
             const int64_t g = s_gain_q30;

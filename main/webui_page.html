@@ -251,6 +251,7 @@ main{max-width:520px;margin:0 auto}
 /* room correction (step 48) */
 #ms-plot{display:block;width:100%;height:230px;margin-top:10px;border-radius:6px;background:var(--glass);box-shadow:inset 0 2px 6px #000,0 1px 0 var(--alu-hi)}
 .msprog{height:4px;margin-top:10px;border-radius:2px;background:var(--vfd-dim);overflow:hidden}.msprog>div{height:100%;width:0;background:var(--vfd);box-shadow:0 0 6px var(--vfd-glow);transition:width .4s}
+.msfilt{margin-top:8px;font-size:13px;line-height:1.55;font-variant-numeric:tabular-nums;opacity:.85}
 .msrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.25);font-size:14px}
 .msrow input{flex:none;width:18px;height:18px}.msrow .ms-t{flex:1;min-width:0}.msrow .ms-t small{display:block;opacity:.7;font-size:12px}
 .msrow .ms-sw{flex:none;width:18px;height:3px;border-radius:2px}.msrow .key{flex:none;height:30px;padding:0 10px;font-size:13px}
@@ -650,12 +651,27 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <div class="sect">Measure</div>
   <div class="eqtabs" id="ms-ch"><button class="key" data-c="both">Both speakers</button><button class="key" data-c="left">Left</button><button class="key" data-c="right">Right</button></div>
   <div class="eqtabs" id="ms-lv"><button class="key" data-l="-30">Quiet</button><button class="key" data-l="-20">Normal</button><button class="key" data-l="-12">Loud</button></div>
+  <label class="check"><input type="checkbox" id="ms-witheq"> With room correction on, to check it</label>
   <div class="keys" style="margin-top:12px"><button class="key go" id="ms-go">Measure</button></div>
-  <div class="hint">Put the microphone where your head is when you listen, at ear height, and keep the room quiet. A measurement microphone points at the ceiling; an ordinary one at the space between the speakers. Set the volume to a comfortable listening level and start with <b>Quiet</b>. The music stops while a sweep (a rising whistle, about 3 seconds) plays from each speaker in turn. Room correction and crossfeed are left out of it.</div>
+  <div class="hint">Put the microphone where your head is when you listen, at ear height, and keep the room quiet. A measurement microphone points at the ceiling; an ordinary one at the space between the speakers. Set the volume to a comfortable listening level and start with <b>Quiet</b>. The music stops while a sweep (a rising whistle, about 3 seconds) plays from each speaker in turn. Crossfeed is left out, and so is room correction unless you tick the box above.</div>
   <div class="sect">Measurements</div>
   <div id="ms-list"></div>
   <div class="hint" id="ms-listnote">Ticked measurements are averaged (the thick lines): measure from a few places around your seat for a truer picture.</div>
   <div class="keys" style="margin-top:10px"><button class="key" id="ms-dl">Download the averages</button><button class="key" id="ms-clear">Clear all</button></div>
+  <div class="sect">Correction</div>
+  <div class="hint">Works out room-correction filters from the ticked measurements made without it (the solid lines). Most of what a room does wrong is too much bass at a few notes; cutting those is safe. Filling dips takes power and seldom works, so boosts are kept small. Where your speakers (or the microphone) are light in the bass overall, only the peaks that stand out are cut: the bass isn't lifted as a whole.</div>
+  <div class="eqtabs" id="ms-tg"><button class="key" data-b="0">Flat</button><button class="key" data-b="3">Bass +3 dB</button><button class="key" data-b="6">Bass +6 dB</button></div>
+  <div class="eqtabs" id="ms-rg"><button class="key" data-f="300">To 300 Hz</button><button class="key" data-f="500">To 500 Hz</button><button class="key" data-f="1000">To 1 kHz</button><button class="key" data-f="20000">All</button></div>
+  <div class="eqtabs" id="ms-bo"><button class="key" data-m="0">Cuts only</button><button class="key" data-m="3">Small boosts too</button></div>
+  <div class="keys" style="margin-top:12px"><button class="key" id="ms-fit">Work out the filters</button></div>
+  <div id="ms-fitres" hidden>
+    <div class="hint" id="ms-fitsum"></div>
+    <div class="msfilt" id="ms-fitlist"></div>
+    <label class="check"><input type="checkbox" id="ms-keep" checked> Also keep them as a memory, named</label>
+    <input type="text" id="ms-memname" maxlength="23" autocomplete="off" style="margin-top:8px">
+    <div class="keys" style="margin-top:12px"><button class="key go" id="ms-use">Use these filters</button></div>
+    <div class="hint" id="ms-usenote">The dotted lines show what the filters should make of the room. Once they're in use, tick <b>With room correction on</b> and measure again to see what they really do.</div>
+  </div>
   <div class="sect">Microphone calibration</div>
   <div class="hint" id="ms-cal">&nbsp;</div>
   <div class="keys" style="margin-top:10px"><button class="key" id="ms-calf">Load a calibration file…</button><button class="key" id="ms-calx">Remove</button></div>
@@ -1241,13 +1257,13 @@ $("mic-test").onclick=()=>{
 /* ---- measuring the room (step 2): sweeps recorded by the USB microphone, the responses drawn here.
  * The box keeps each result as 480 levels (dB) on a 1/48-octave grid from 20 Hz; smoothing, the mic's
  * calibration, lining the curves up and averaging are done here. */
-let MS=null,MSD={},MSCAL=null,msCalName=null,msSel={},msSmooth=6,msCh="both",msLv=-30,msTimer=0;
+let MS=null,MSD={},MSCAL=null,msCalName=null,msSel={},msSmooth=6,msCh="both",msLv=-30,msTimer=0,MSFIT=null,msBass=0,msFmax=500,msBoost=0;
 const MSF=Array.from({length:480},(_,k)=>20*Math.pow(2,k/48));
 const msAgo=s=>s<90?"just now":s<5400?Math.round(s/60)+" min ago":Math.round(s/3600)+" h ago";
 const dbfs=v=>(v<-0.5?"−":"")+Math.abs(v).toFixed(0)+" dBFS";
-function msCurve(id){                                   /* calibrated and smoothed, dB */
+function msCurve(id,sm){                                /* calibrated and smoothed (1/sm octave), dB */
   const d=MSD[id];if(!d)return null;
-  const p=d.map((v,k)=>Math.pow(10,(v-(MSCAL?MSCAL[k]:0))/10)),h=Math.round(24/msSmooth),out=new Array(480);
+  const p=d.map((v,k)=>Math.pow(10,(v-(MSCAL?MSCAL[k]:0))/10)),h=Math.round(24/(sm||msSmooth)),out=new Array(480);
   for(let k=0;k<480;k++){let s=0,n=0;for(let j=Math.max(0,k-h);j<=Math.min(479,k+h);j++){s+=p[j];n++}out[k]=10*Math.log10(s/n)}
   return out}
 function msAvg(curves){if(!curves.length)return null;const o=new Array(480).fill(0);
@@ -1264,14 +1280,21 @@ function msPlot(){
     g.globalAlpha=0.45;g.beginPath();g.moveTo(x(f)+.5,T);g.lineTo(x(f)+.5,B);g.stroke();g.globalAlpha=1;g.fillText(t,x(f)-(f===20000?14:6),H-6)}
   const list=(MS&&MS.list)||[],sel=list.filter(m=>msSel[m.id]&&MSD[m.id]);
   const cur={};sel.forEach(m=>cur[m.id]=msCurve(m.id));
-  const avL=msAvg(sel.filter(m=>m.ch==="left").map(m=>cur[m.id])),avR=msAvg(sel.filter(m=>m.ch==="right").map(m=>cur[m.id]));
-  const ref=[avL,avR].filter(Boolean);if(!ref.length)return;
-  const off=ref.reduce((a,c)=>a+msMid(c),0)/ref.length;   /* one offset for all, so left and right stay comparable */
-  const line=(c,col,w,alpha)=>{g.strokeStyle=col;g.lineWidth=w;g.globalAlpha=alpha;g.beginPath();
-    c.forEach((v,k)=>{const X=x(MSF[k]),Y=y(v-off);k?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke();g.globalAlpha=1};
-  sel.forEach(m=>line(cur[m.id],m.ch==="left"?vfd:amber,1,0.35));
-  g.shadowBlur=6;if(avR){g.shadowColor=amber;line(avR,amber,2,1)}if(avL){g.shadowColor=vfd;line(avL,vfd,2,1)}g.shadowBlur=0;
-  if(avL&&avR){g.fillStyle=vfd;g.fillText("left",R-52,T+10);g.fillStyle=amber;g.fillText("right",R-28,T+10)}
+  const av=(ch,eq)=>msAvg(sel.filter(m=>m.ch===ch&&!!m.eq===eq).map(m=>cur[m.id]));
+  const avL=av("left",false),avR=av("right",false),cvL=av("left",true),cvR=av("right",true);
+  const offOf=a=>{const r=a.filter(Boolean);return r.length?r.reduce((s,c)=>s+msMid(c),0)/r.length:null};
+  const off=offOf([avL,avR]),offC=offOf([cvL,cvR]);        /* one offset per kind, so left and right stay comparable */
+  if(off===null&&offC===null)return;
+  const line=(c,col,w,alpha,o,dash)=>{g.strokeStyle=col;g.lineWidth=w;g.globalAlpha=alpha;g.setLineDash(dash||[]);g.beginPath();
+    c.forEach((v,k)=>{const X=x(MSF[k]),Y=y(v-o);k?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke();g.globalAlpha=1;g.setLineDash([])};
+  sel.forEach(m=>line(cur[m.id],m.ch==="left"?vfd:amber,1,0.3,m.eq?offC:off,m.eq?[3,3]:[]));
+  if(MSFIT&&off!==null)for(const[ch,col]of[["left",vfd],["right",amber]]){const f=MSFIT[ch];if(!f)continue;
+    line(f.tgt,dim,1.5,0.9,off,[]);line(f.resp.map((v,k)=>v+f.eq[k]),col,2,0.95,off,[2,3])}
+  g.shadowBlur=6;
+  if(cvR){g.shadowColor=amber;line(cvR,amber,2,1,offC,[7,4])}if(cvL){g.shadowColor=vfd;line(cvL,vfd,2,1,offC,[7,4])}
+  if(avR){g.shadowColor=amber;line(avR,amber,2,1,off)}if(avL){g.shadowColor=vfd;line(avL,vfd,2,1,off)}g.shadowBlur=0;
+  const bothL=avL||cvL,bothR=avR||cvR;
+  if(bothL&&bothR){g.fillStyle=vfd;g.fillText("left",R-52,T+10);g.fillStyle=amber;g.fillText("right",R-28,T+10)}
 }
 function msAdvice(m){
   if(!m)return" ";
@@ -1292,6 +1315,10 @@ function msShow(){
   document.querySelectorAll("#ms-smooth .key").forEach(k=>k.classList.toggle("sel",+k.dataset.s===msSmooth));
   document.querySelectorAll("#ms-ch .key").forEach(k=>k.classList.toggle("sel",k.dataset.c===msCh));
   document.querySelectorAll("#ms-lv .key").forEach(k=>k.classList.toggle("sel",+k.dataset.l===msLv));
+  document.querySelectorAll("#ms-tg .key").forEach(k=>k.classList.toggle("sel",+k.dataset.b===msBass));
+  document.querySelectorAll("#ms-rg .key").forEach(k=>k.classList.toggle("sel",+k.dataset.f===msFmax));
+  document.querySelectorAll("#ms-bo .key").forEach(k=>k.classList.toggle("sel",+k.dataset.m===msBoost));
+  $("ms-fit").disabled=!((MS&&MS.list)||[]).some(r=>msSel[r.id]&&!r.eq&&MSD[r.id]);
   const box=$("ms-list");box.innerHTML="";const list=(MS&&MS.list)||[];
   const css=getComputedStyle(document.documentElement);
   list.slice().reverse().forEach(r=>{
@@ -1299,7 +1326,7 @@ function msShow(){
     const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!msSel[r.id];cb.onchange=()=>{msSel[r.id]=cb.checked;msPlot()};
     const sw=document.createElement("span");sw.className="ms-sw";sw.style.background=css.getPropertyValue(r.ch==="left"?"--vfd":"--lamp");
     const t=document.createElement("span");t.className="ms-t";
-    t.innerHTML="<b></b><small></small>";t.firstChild.textContent=(r.ch==="left"?"Left":"Right")+" · "+msAgo(r.ago)+" · "+({"-30":"Quiet","-20":"Normal","-12":"Loud"}[r.level]||r.level+" dBFS");
+    t.innerHTML="<b></b><small></small>";t.firstChild.textContent=(r.ch==="left"?"Left":"Right")+" · "+msAgo(r.ago)+" · "+({"-30":"Quiet","-20":"Normal","-12":"Loud"}[r.level]||r.level+" dBFS")+(r.eq?" · with correction":"");
     t.lastChild.textContent="Peak "+dbfs(r.peak)+" · room "+dbfs(r.noise)+(r.clipped?" · OVERLOADED":"")+" · sound after "+r.delay.toFixed(0)+" ms";
     const del=document.createElement("button");del.className="key";del.textContent="Delete";
     del.onclick=async()=>{try{MS=await api("/api/v1/measure",{delete:r.id});delete msSel[r.id];msShow()}catch(e){$("ms-err").textContent=e.message}};
@@ -1326,6 +1353,146 @@ async function loadMs(){
     if(isOn("msst"))msTimer=setTimeout(()=>{if(!(MS&&MS.state==="busy"))loadMic();loadMs()},MS&&MS.state==="busy"?700:5000);
   }
 }
+/* ---- working out room correction (step 3) from the averaged measurements. A response is 480 levels on
+ * the 1/48-octave grid (MSF). The target is flat (or with a bass lift) at the response's own level between
+ * 250 Hz and 2.5 kHz, but no higher than the response's broad (1-octave) trend. Filters (peaking) go where the response is furthest above the target; boosts only
+ * if allowed, gentle and smaller. Then all of them are adjusted together to make the error smallest:
+ * peaks count fully, dips at a third (narrow dips are cancellations that EQ can't fill), and any effect
+ * outside the range counts against them. Never below the speaker's own bass roll-off. */
+function msTarget(f,bass){return bass*1/(1+Math.pow(f/120,2))}
+function msFit(resp,opt){
+  const N=480,fs=48000,maxN=opt.maxN||10,maxBoost=opt.boost||0,fmax=opt.fmax||500;
+  let s=0,n=0;MSF.forEach((f,k)=>{if(f>=250&&f<=2500){s+=resp[k];n++}});const level=n?s/n:0;
+  /* the response's broad trend (1-octave power average). Where it runs below the target (a bass-light
+   * speaker, a microphone that rolls off) the target follows it: only the peaks standing up out of it are
+   * cut, rather than the whole region being lifted. Where it runs above (a boomy hump) the target holds. */
+  const sm=(h)=>resp.map((_,k)=>{let a=0,m=0;for(let j=Math.max(0,k-h);j<=Math.min(N-1,k+h);j++){a+=Math.pow(10,resp[j]/10);m++}return 10*Math.log10(a/m)});
+  const trend=sm(24),r3=sm(8);
+  const tgt=MSF.map((f,k)=>Math.min(level+msTarget(f,opt.bass||0),trend[k]));
+  /* the bass roll-off: from 200 Hz down while the 1/3-octave curve stays within 6 dB of the bass's own
+   * typical level (the median from 50 to 200 Hz) */
+  const bassLv=(()=>{const v=[];MSF.forEach((f,k)=>{if(f>=50&&f<=200)v.push(r3[k])});v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:level})();
+  let klo=MSF.findIndex(f=>f>=200);while(klo>0&&trend[klo-1]>=Math.min(bassLv,level)-6)klo--;   /* the trend: one deep notch isn't a roll-off */
+  const khi=Math.min(N-1,MSF.findIndex(f=>f>=fmax)<0?N-1:MSF.findIndex(f=>f>=fmax));
+  const flo=MSF[klo],fhi=MSF[khi],blo=Math.max(40,flo*1.5),bhi=Math.min(fhi,5000);   /* where boosts may go */
+  const inb=k=>k>=klo&&k<=khi,near=k=>MSF[k]>=flo/1.5&&MSF[k]<=fhi*1.5;
+  const fdb=F=>MSF.map(f=>{const h=eqH(F,f,fs);return 10*Math.log10(h[0]*h[0]+h[1]*h[1])});
+  const filt=[],cur=[];const tot=new Float64Array(N);
+  const cost=t=>{let c=0,m=0;for(let k=0;k<N;k++){
+      if(inb(k)){const e=resp[k]+t[k]-tgt[k],ok=MSF[k]>=blo&&MSF[k]<=bhi?maxBoost:0;c+=e>0?e*e:e*e/3;m++;if(t[k]>ok+0.25)c+=20*(t[k]-ok-0.25)*(t[k]-ok-0.25)}
+      else if(!near(k)){c+=0.5*t[k]*t[k]}}
+    return c/Math.max(1,m)};
+  const lim=F=>{F.fc=F.gain>0?Math.max(blo,Math.min(bhi,F.fc)):Math.max(flo/1.2,Math.min(fhi*1.2,F.fc));F.q=Math.max(0.5,Math.min(F.gain>0?2:10,F.q));
+    F.gain=Math.max(-15,Math.min(maxBoost,F.gain));return F};
+  /* a boost may not sit within a quarter octave of a cut (they'd just fight) */
+  const apart=i=>{const F=filt[i];return filt.every((G,j)=>j===i||(F.gain>0)===(G.gain>0)||Math.abs(Math.log2(F.fc/G.fc))>=0.25)};
+  const refine=rounds=>{
+    for(let r=0;r<rounds;r++){let better=false;
+      for(let i=0;i<filt.length;i++){
+        const steps=[["fc",1.02],["fc",1/1.02],["gain",0.3],["gain",-0.3],["q",1.08],["q",1/1.08]];
+        for(const[p,v]of steps){
+          const F=filt[i],old=F[p],od=cur[i];
+          for(let k=0;k<N;k++)tot[k]-=od[k];
+          const c0=cost(Array.from(tot,(x,k)=>x+od[k]));
+          F[p]=p==="gain"?old+v:old*v;lim(F);const nd=fdb(F);
+          const c1=cost(Array.from(tot,(x,k)=>x+nd[k]));
+          if(c1<c0-1e-6&&apart(i)){cur[i]=nd;better=true;for(let k=0;k<N;k++)tot[k]+=nd[k]}
+          else{F[p]=old;for(let k=0;k<N;k++)tot[k]+=od[k]}}}
+      if(!better)break}};
+  const skip=new Set();                               /* spots where a filter didn't help */
+  const place=boosts=>{                               /* cuts first; then (if allowed) boosts, away from the cuts */
+    for(let tries=0;tries<maxN*3&&filt.length<maxN;tries++){
+      let best=-1,bv=0;
+      for(let k=klo;k<=khi;k++){if(skip.has(k))continue;const e=resp[k]+tot[k]-tgt[k];
+        const w=boosts?(e<0&&MSF[k]>=blo&&MSF[k]<=bhi&&filt.every(G=>G.gain>0||Math.abs(Math.log2(MSF[k]/G.fc))>=0.25)?-e*0.5:0):(e>0?e:0);
+        if(w>bv){bv=w;best=k}}
+      if(best<0||bv<1.0)break;
+      const e0=resp[best]+tot[best]-tgt[best],sg=Math.sign(e0),err=k=>resp[k]+tot[k]-tgt[k];
+      let a=best,b=best;while(a>klo&&sg*err(a-1)>Math.abs(e0)/2)a--;while(b<khi&&sg*err(b+1)>Math.abs(e0)/2)b++;
+      const bw=Math.max(1/24,Math.log2(MSF[b]/MSF[a])),Q=Math.sqrt(Math.pow(2,bw))/(Math.pow(2,bw)-1);
+      const F=lim({type:"PK",on:true,fc:MSF[best],gain:-e0,q:Q});
+      const d=fdb(F),before=cost(Array.from(tot));
+      filt.push(F);cur.push(d);for(let k=0;k<N;k++)tot[k]+=d[k];
+      refine(6);
+      if(Math.abs(F.gain)<0.5||cost(Array.from(tot))>before-0.01){
+        const i=filt.indexOf(F),dd=cur[i];filt.splice(i,1);cur.splice(i,1);for(let k=0;k<N;k++)tot[k]-=dd[k];
+        for(let k=Math.max(klo,best-8);k<=Math.min(khi,best+8);k++)skip.add(k)}   /* a 1/3 octave around it */
+    }};
+  place(false);
+  if(maxBoost>0){skip.clear();place(true)}
+  /* two filters of the same kind on nearly the same note: one will do */
+  for(let i=0;i<filt.length;i++)for(let j=filt.length-1;j>i;j--){
+    const A=filt[i],B=filt[j];
+    if((A.gain>0)!==(B.gain>0)||Math.abs(Math.log2(A.fc/B.fc))>1/12)continue;
+    A.gain+=B.gain;A.q=Math.sqrt(A.q*B.q);lim(A);for(let k=0;k<N;k++)tot[k]-=cur[i][k]+cur[j][k];
+    filt.splice(j,1);cur.splice(j,1);cur[i]=fdb(A);for(let k=0;k<N;k++)tot[k]+=cur[i][k]}
+  refine(30);
+  /* drop any filter the others can do without: removed, the rest re-adjusted, kept out if hardly worse */
+  for(let i=filt.length-1;i>=0;i--){
+    const c0=cost(Array.from(tot)),saveF=filt.map(F=>({...F})),saveC=cur.slice(),saveT=Float64Array.from(tot);
+    const dd=cur[i];filt.splice(i,1);cur.splice(i,1);for(let k=0;k<N;k++)tot[k]-=dd[k];
+    refine(10);
+    if(cost(Array.from(tot))>c0*1.08+0.02){filt.length=0;saveF.forEach(F=>filt.push(F));cur.length=0;saveC.forEach(c=>cur.push(c));tot.set(saveT)}
+  }
+  /* tidy: drop filters that do almost nothing, round for the editor */
+  for(let i=filt.length-1;i>=0;i--)if(Math.abs(filt[i].gain)<0.4){for(let k=0;k<N;k++)tot[k]-=cur[i][k];filt.splice(i,1);cur.splice(i,1)}
+  filt.forEach(F=>{F.fc=Math.round(F.fc*10)/10;F.gain=Math.round(F.gain*10)/10;F.q=Math.round(F.q*100)/100});
+  filt.sort((a,b)=>a.fc-b.fc);
+  const eq=MSF.map(f=>eqDb(filt,f,fs));
+  /* how far the peaks stand above the target (RMS of the parts above it), before and after */
+  const over=arr=>{let c=0,m=0;for(let k=klo;k<=khi;k++){const e=Math.max(0,arr[k]);c+=e*e;m++}return Math.sqrt(c/Math.max(1,m))};
+  const peak=arr=>{let m=0;for(let k=klo;k<=khi;k++)m=Math.max(m,arr[k]);return m};
+  const e0=resp.map((v,k)=>v-tgt[k]),e1=resp.map((v,k)=>v+eq[k]-tgt[k]);
+  return{filters:filt,eq,tgt,flo,fhi,level,before:over(e0),after:over(e1),peakBefore:peak(e0),peakAfter:peak(e1)}
+}
+function msFitShow(){
+  const box=$("ms-fitlist");box.innerHTML="";
+  if(!MSFIT){$("ms-fitres").hidden=true;msPlot();return}
+  $("ms-fitres").hidden=false;
+  const sum=[];
+  for(const ch of["left","right"]){const f=MSFIT[ch];if(!f)continue;
+    sum.push((ch==="left"?"Left":"Right")+": "+(f.filters.length?f.filters.length+" filter"+(f.filters.length>1?"s":""):"no filters needed")+
+      ", correcting "+Math.round(f.flo)+" Hz to "+(f.fhi>=1000?(f.fhi/1000).toFixed(f.fhi>=10000?0:1)+" kHz":Math.round(f.fhi)+" Hz")+
+      "; the highest peak above the target goes from "+f.peakBefore.toFixed(1)+" to "+f.peakAfter.toFixed(1)+" dB.");
+    const d=document.createElement("div");
+    d.textContent=(ch==="left"?"Left":"Right")+": "+(f.filters.map(F=>Math.round(F.fc)+" Hz "+(F.gain>0?"+":"−")+Math.abs(F.gain).toFixed(1)+" dB Q "+F.q.toFixed(1)).join(" · ")||"none");
+    box.append(d)}
+  if(!MSFIT.left||!MSFIT.right)sum.push("Only one speaker was measured: its filters will be used for both.");
+  const none=!["left","right"].some(ch=>MSFIT[ch]&&MSFIT[ch].filters.length);
+  if(none)sum.push("Nothing stands out enough to correct with these choices: try a higher range, or Small boosts too.");
+  $("ms-use").disabled=none;$("ms-keep").parentNode.hidden=none;$("ms-memname").hidden=none;
+  $("ms-fitsum").textContent=sum.join(" ");
+  if(!$("ms-memname").value){const d=new Date();$("ms-memname").value="Room "+d.getDate()+" "+d.toLocaleString("en-GB",{month:"short"})}
+  msPlot();
+}
+document.querySelectorAll("#ms-tg .key").forEach(k=>k.onclick=()=>{msBass=+k.dataset.b;MSFIT=null;msShow();msFitShow()});
+document.querySelectorAll("#ms-rg .key").forEach(k=>k.onclick=()=>{msFmax=+k.dataset.f;MSFIT=null;msShow();msFitShow()});
+document.querySelectorAll("#ms-bo .key").forEach(k=>k.onclick=()=>{msBoost=+k.dataset.m;MSFIT=null;msShow();msFitShow()});
+$("ms-fit").onclick=()=>{
+  $("ms-err").textContent="";$("ms-fit").disabled=true;$("ms-fit").textContent="Working…";
+  setTimeout(()=>{                                      /* let the button show first: this takes a second or two */
+    try{
+      MSFIT={};
+      for(const ch of["left","right"]){
+        const c=msAvg(MS.list.filter(r=>r.ch===ch&&!r.eq&&msSel[r.id]&&MSD[r.id]).map(r=>msCurve(r.id,12)));
+        if(c){const f=msFit(c,{bass:msBass,fmax:msFmax,boost:msBoost,maxN:10});f.resp=c;MSFIT[ch]=f}}
+      if(!MSFIT.left&&!MSFIT.right)MSFIT=null;
+    }catch(e){MSFIT=null;$("ms-err").textContent="Couldn't work out filters: "+e.message}
+    $("ms-fit").disabled=false;$("ms-fit").textContent="Work out the filters";msFitShow()},30)};
+$("ms-use").onclick=async()=>{
+  if(!MSFIT)return;$("ms-err").textContent="";
+  if(!["left","right"].some(ch=>MSFIT[ch]&&MSFIT[ch].filters.length)){$("ms-err").textContent="There are no filters to use.";return}
+  const L=(MSFIT.left||MSFIT.right).filters,R=(MSFIT.right||MSFIT.left).filters,same=!(MSFIT.left&&MSFIT.right);
+  const body={on:true,same,preampAuto:true,left:L,right:same?L:R};
+  if($("ms-keep").checked){
+    if(!EQ)await loadEq();
+    const mem=(EQ&&EQ.memories)||[],free=mem.findIndex(m=>!m);
+    if(free<0){$("ms-err").textContent="All 8 memories are in use: clear one in Edit the filters, or untick Also keep them.";return}
+    body.memory={save:free,name:($("ms-memname").value.trim()||"Room").slice(0,23)}}
+  $("ms-use").disabled=true;
+  try{EQ=await api("/api/v1/eq",body);eqShow();toast(body.memory?"In use, and kept as "+body.memory.name:"Room correction is on with these filters");
+    $("ms-witheq").checked=true}
+  catch(e){$("ms-err").textContent=e.message}finally{$("ms-use").disabled=false}};
 function openMeasure(){$("ms-err").textContent="";veil("msst",true);loadMic().then(msShow);loadMs()}
 $("eq-meas").onclick=openMeasure;
 $("mic-meas").onclick=()=>{if(micTest){micTest=0;loadMic(0)}openMeasure()};
@@ -1335,7 +1502,7 @@ document.querySelectorAll("#ms-ch .key").forEach(k=>k.onclick=()=>{msCh=k.datase
 document.querySelectorAll("#ms-lv .key").forEach(k=>k.onclick=()=>{msLv=+k.dataset.l;msShow()});
 $("ms-go").onclick=async()=>{
   $("ms-err").textContent="";
-  try{MS=await api("/api/v1/measure",{start:{ch:msCh,level:msLv}});msShow();loadMs()}catch(e){$("ms-err").textContent=e.message}};
+  try{MS=await api("/api/v1/measure",{start:{ch:msCh,level:msLv,eq:$("ms-witheq").checked}});msShow();loadMs()}catch(e){$("ms-err").textContent=e.message}};
 $("ms-clear").onclick=()=>actions("Delete every measurement?",[["Delete them all",async()=>{
   try{MS=await api("/api/v1/measure",{clear:true});MSD={};msSel={};msShow()}catch(e){$("ms-err").textContent=e.message}}]]);
 /* the ticked averages, calibrated and unsmoothed, as text Room EQ Wizard can import (File > Import > frequency response) */
