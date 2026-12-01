@@ -10,6 +10,7 @@
  * DMA has room, which paces the task at exactly the sample rate.
  */
 #include "i2s_out.h"
+#include "out.h"                  /* g_out_raw */
 #include <string.h>
 #include <math.h>
 #include "freertos/FreeRTOS.h"
@@ -172,14 +173,14 @@ static void out_task(void *arg)
                 s_in_short = false;
             }
             unsigned changed = 0;
-            if (got > 0 && xfeed_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
-            if (got > 0 && eq_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
+            if (!g_out_raw && got > 0 && xfeed_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_XFEED;   /* crossfeed */
+            if (!g_out_raw && got > 0 && eq_process(s_buf, got, s_hw_rate)) changed |= UA_CHANGED_EQ;   /* room correction */
             if (!s_unity && !tone2_linked()) {    /* digital volume, unless the Tone2's own is in use (step 52) */
                 const int64_t g = s_gain_q30;
                 for (int k = 0; k < 2 * got; k++) s_buf[k] = (int32_t)(((int64_t)s_buf[k] * g) >> 30);
                 changed |= UA_CHANGED_VOLUME;
             }
-            if (s_tap) s_tap(s_buf, got, changed, 32, s_tap_ctx);   /* what's about to be sent */
+            if (s_tap && !g_out_raw) s_tap(s_buf, got, changed, 32, s_tap_ctx);   /* what's about to be sent */
         } else {
             memset(s_buf, 0, sizeof(s_buf));
             s_in_short = false;

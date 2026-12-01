@@ -249,6 +249,11 @@ main{max-width:520px;margin:0 auto}
 .sheet .hint a{color:var(--engrave);font-weight:600}
 .sheet .key[hidden],.sheet .upbar[hidden],.sheet .keys[hidden]{display:none}
 /* room correction (step 48) */
+#ms-plot{display:block;width:100%;height:230px;margin-top:10px;border-radius:6px;background:var(--glass);box-shadow:inset 0 2px 6px #000,0 1px 0 var(--alu-hi)}
+.msprog{height:4px;margin-top:10px;border-radius:2px;background:var(--vfd-dim);overflow:hidden}.msprog>div{height:100%;width:0;background:var(--vfd);box-shadow:0 0 6px var(--vfd-glow);transition:width .4s}
+.msrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.25);font-size:14px}
+.msrow input{flex:none;width:18px;height:18px}.msrow .ms-t{flex:1;min-width:0}.msrow .ms-t small{display:block;opacity:.7;font-size:12px}
+.msrow .ms-sw{flex:none;width:18px;height:3px;border-radius:2px}.msrow .key{flex:none;height:30px;padding:0 10px;font-size:13px}
 #eq-plot{display:block;width:100%;height:190px;border-radius:6px;background:var(--glass);box-shadow:inset 0 2px 6px #000,0 1px 0 var(--alu-hi)}
 .eqhead,.eqrow{display:grid;grid-template-columns:22px 64px 1fr 1fr 1fr 30px;gap:5px;align-items:center}
 .eqhead{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--engrave-soft);margin:12px 0 4px}
@@ -536,7 +541,7 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <div class="upwin"><div id="eq-1">&nbsp;</div><div class="f2" id="eq-2">&nbsp;</div></div>
   <label class="check"><input type="checkbox" id="eq-on"> Room correction on</label>
   <div class="hint" id="eq-note">Filters made with Room EQ Wizard (or typed in) to even out how your room sounds. While it's on, the music isn't bit-perfect.</div>
-  <div class="keys" style="margin-top:12px"><button class="key" id="eq-edit">Edit the filters…</button></div>
+  <div class="keys" style="margin-top:12px"><button class="key" id="eq-edit">Edit the filters…</button><button class="key" id="eq-meas">Measure the room…</button></div>
   <div class="memkeys" id="eq-mems"></div>
   <div class="hint" id="eq-memnote"></div>
   <div class="sect">Level normalisation</div>
@@ -558,8 +563,8 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <div class="sect">Measurement microphone</div>
   <div class="upwin"><div id="mic-1">&nbsp;</div><div class="f2" id="mic-2">&nbsp;</div>
     <div class="micbar" id="mic-bar" hidden><div class="micrms" id="mic-rms"></div><div class="micpk" id="mic-pk"></div><div class="michold" id="mic-hold"></div></div></div>
-  <div class="keys" style="margin-top:12px"><button class="key" id="mic-test" disabled>Test the microphone</button></div>
-  <div class="hint" id="mic-note">For measuring your room, coming soon: plug a USB measurement microphone (such as a miniDSP UMIK-1) into the player's USB port, through a hub if a USB DAC is there too. <b>Test the microphone</b> shows its level for a minute: clap or talk near it.</div>
+  <div class="keys" style="margin-top:12px"><button class="key" id="mic-test" disabled>Test the microphone</button><button class="key" id="mic-meas">Measure the room…</button></div>
+  <div class="hint" id="mic-note">For measuring your room: plug a USB measurement microphone (such as a miniDSP UMIK-1) into the player's USB port, through a hub if a USB DAC is there too. <b>Test the microphone</b> shows its level for a minute: clap or talk near it.</div>
   </div>
   <div id="set-sys" hidden>
   <div class="sect">Name</div>
@@ -634,6 +639,29 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <div id="eq-memrows" style="margin-top:10px"></div>
   <div class="err" id="eq-err"></div>
   <div class="row2"><button class="key" id="eq-cancel">Cancel</button><button class="key go" id="eq-save">Save</button></div>
+</div></div>
+
+<div class="veil" id="msst"><div class="sheet tall">
+  <h2>Measure the room</h2>
+  <div class="upwin"><div id="ms-1">&nbsp;</div><div class="f2" id="ms-2">&nbsp;</div><div class="msprog" id="ms-prog" hidden><div id="ms-progbar"></div></div></div>
+  <canvas id="ms-plot" width="484" height="230"></canvas>
+  <div class="eqtabs" id="ms-smooth"><button class="key" data-s="3">1/3 oct</button><button class="key" data-s="6">1/6 oct</button><button class="key" data-s="12">1/12 oct</button><button class="key" data-s="24">1/24 oct</button></div>
+  <div class="hint">Smoothing. 0 dB is the average from 200 Hz to 2 kHz.</div>
+  <div class="sect">Measure</div>
+  <div class="eqtabs" id="ms-ch"><button class="key" data-c="both">Both speakers</button><button class="key" data-c="left">Left</button><button class="key" data-c="right">Right</button></div>
+  <div class="eqtabs" id="ms-lv"><button class="key" data-l="-30">Quiet</button><button class="key" data-l="-20">Normal</button><button class="key" data-l="-12">Loud</button></div>
+  <div class="keys" style="margin-top:12px"><button class="key go" id="ms-go">Measure</button></div>
+  <div class="hint">Put the microphone where your head is when you listen, at ear height, and keep the room quiet. A measurement microphone points at the ceiling; an ordinary one at the space between the speakers. Set the volume to a comfortable listening level and start with <b>Quiet</b>. The music stops while a sweep (a rising whistle, about 3 seconds) plays from each speaker in turn. Room correction and crossfeed are left out of it.</div>
+  <div class="sect">Measurements</div>
+  <div id="ms-list"></div>
+  <div class="hint" id="ms-listnote">Ticked measurements are averaged (the thick lines): measure from a few places around your seat for a truer picture.</div>
+  <div class="keys" style="margin-top:10px"><button class="key" id="ms-dl">Download the averages</button><button class="key" id="ms-clear">Clear all</button></div>
+  <div class="sect">Microphone calibration</div>
+  <div class="hint" id="ms-cal">&nbsp;</div>
+  <div class="keys" style="margin-top:10px"><button class="key" id="ms-calf">Load a calibration file…</button><button class="key" id="ms-calx">Remove</button></div>
+  <input type="file" id="ms-calin" accept=".txt,.cal,.frd,text/plain" hidden>
+  <div class="err" id="ms-err"></div>
+  <div class="row2"><button class="key" id="ms-close">Close</button></div>
 </div></div>
 
 <div class="veil" id="pwst"><form class="sheet" id="pw-form" autocomplete="off">
@@ -1021,7 +1049,7 @@ async function queue(it,next){
 function veil(id,on){$(id).classList.toggle("on",on)}
 ["actions","addst","upst","setst","pwst","bpst"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)veil(id,false)}));
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;   /* the sheet on top */
-  const top=["actions","pwst","addst","setst","bpst"].find(i=>$(i).classList.contains("on"));if(top)veil(top,false)});
+  const top=["actions","msst","pwst","addst","setst","bpst"].find(i=>$(i).classList.contains("on"));if(top)veil(top,false)});
 function actions(title,list,close){
   $("act-title").textContent=title;const k=$("act-keys");k.innerHTML="";
   list.concat([[close||"Cancel",null]]).forEach(([label,fn])=>{const b=document.createElement("button");b.className="key";b.textContent=label;
@@ -1179,7 +1207,7 @@ $("set-close").onclick=()=>veil("setst",false);
 
 /* ---- the measurement microphone (room measurement, step 1): its name, and a level meter while testing */
 let MIC=null,micTest=0,micBusy=false;
-const micPct=d=>Math.max(0,Math.min(100,(d+60)/60*100));          /* the bar: -60..0 dBFS */
+const micPct=d=>Math.max(0,Math.min(100,(d+90)/90*100));          /* the bar: -90..0 dBFS */
 function micShow(){
   const m=MIC||{},t=micTest>Date.now();
   if(!m.present){
@@ -1209,6 +1237,130 @@ $("mic-test").onclick=()=>{
   if(micTest>Date.now()){micTest=0;loadMic(0);return}
   micTest=Date.now()+60000;micShow();micTick();
 };
+
+/* ---- measuring the room (step 2): sweeps recorded by the USB microphone, the responses drawn here.
+ * The box keeps each result as 480 levels (dB) on a 1/48-octave grid from 20 Hz; smoothing, the mic's
+ * calibration, lining the curves up and averaging are done here. */
+let MS=null,MSD={},MSCAL=null,msCalName=null,msSel={},msSmooth=6,msCh="both",msLv=-30,msTimer=0;
+const MSF=Array.from({length:480},(_,k)=>20*Math.pow(2,k/48));
+const msAgo=s=>s<90?"just now":s<5400?Math.round(s/60)+" min ago":Math.round(s/3600)+" h ago";
+const dbfs=v=>(v<-0.5?"−":"")+Math.abs(v).toFixed(0)+" dBFS";
+function msCurve(id){                                   /* calibrated and smoothed, dB */
+  const d=MSD[id];if(!d)return null;
+  const p=d.map((v,k)=>Math.pow(10,(v-(MSCAL?MSCAL[k]:0))/10)),h=Math.round(24/msSmooth),out=new Array(480);
+  for(let k=0;k<480;k++){let s=0,n=0;for(let j=Math.max(0,k-h);j<=Math.min(479,k+h);j++){s+=p[j];n++}out[k]=10*Math.log10(s/n)}
+  return out}
+function msAvg(curves){if(!curves.length)return null;const o=new Array(480).fill(0);
+  curves.forEach(c=>c.forEach((v,k)=>o[k]+=Math.pow(10,v/10)));return o.map(v=>10*Math.log10(v/curves.length))}
+function msMid(c){let s=0,n=0;MSF.forEach((f,k)=>{if(f>=200&&f<=2000){s+=c[k];n++}});return n?s/n:0}
+function msPlot(){
+  const cv=$("ms-plot"),dpr=window.devicePixelRatio||1,W=cv.clientWidth||484,H=cv.clientHeight||230;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const L=30,R=W-8,T=8,B=H-20,lo=-30,hi=15,x=f=>L+(R-L)*Math.log(f/20)/Math.log(1000),y=d=>T+(B-T)*(hi-Math.max(lo,Math.min(hi,d)))/(hi-lo);
+  const css=getComputedStyle(document.documentElement),vfd=css.getPropertyValue("--vfd").trim()||"#7ef0d6",dim=css.getPropertyValue("--vfd-dim").trim()||"#2c6559",amber=css.getPropertyValue("--lamp").trim()||"#ffad2b";
+  g.font="10px Barlow,sans-serif";g.fillStyle=dim;g.strokeStyle=dim;g.lineWidth=1;
+  for(const d of[-30,-20,-10,0,10]){g.globalAlpha=d?0.45:0.9;g.beginPath();g.moveTo(L,y(d)+.5);g.lineTo(R,y(d)+.5);g.stroke();g.globalAlpha=1;g.fillText((d>0?"+":"")+d,4,y(d)+3)}
+  for(const[f,t]of[[20,"20"],[50,"50"],[100,"100"],[200,"200"],[500,"500"],[1000,"1k"],[2000,"2k"],[5000,"5k"],[10000,"10k"],[20000,"20k"]]){
+    g.globalAlpha=0.45;g.beginPath();g.moveTo(x(f)+.5,T);g.lineTo(x(f)+.5,B);g.stroke();g.globalAlpha=1;g.fillText(t,x(f)-(f===20000?14:6),H-6)}
+  const list=(MS&&MS.list)||[],sel=list.filter(m=>msSel[m.id]&&MSD[m.id]);
+  const cur={};sel.forEach(m=>cur[m.id]=msCurve(m.id));
+  const avL=msAvg(sel.filter(m=>m.ch==="left").map(m=>cur[m.id])),avR=msAvg(sel.filter(m=>m.ch==="right").map(m=>cur[m.id]));
+  const ref=[avL,avR].filter(Boolean);if(!ref.length)return;
+  const off=ref.reduce((a,c)=>a+msMid(c),0)/ref.length;   /* one offset for all, so left and right stay comparable */
+  const line=(c,col,w,alpha)=>{g.strokeStyle=col;g.lineWidth=w;g.globalAlpha=alpha;g.beginPath();
+    c.forEach((v,k)=>{const X=x(MSF[k]),Y=y(v-off);k?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke();g.globalAlpha=1};
+  sel.forEach(m=>line(cur[m.id],m.ch==="left"?vfd:amber,1,0.35));
+  g.shadowBlur=6;if(avR){g.shadowColor=amber;line(avR,amber,2,1)}if(avL){g.shadowColor=vfd;line(avL,vfd,2,1)}g.shadowBlur=0;
+  if(avL&&avR){g.fillStyle=vfd;g.fillText("left",R-52,T+10);g.fillStyle=amber;g.fillText("right",R-28,T+10)}
+}
+function msAdvice(m){
+  if(!m)return" ";
+  if(m.clipped)return"The microphone was overloaded: choose Quiet, or turn the volume down, and measure again.";
+  const snr=m.peak-m.noise;
+  if(snr<30||m.peak<-50)return"That was quiet for the microphone ("+snr.toFixed(0)+" dB above the room): a little more volume, or Normal, gives a cleaner result.";
+  if(m.peak>-3)return"Very close to overloading the microphone: a little less volume is safer.";
+  return"A good level: "+snr.toFixed(0)+" dB above the room's own noise.";
+}
+function msShow(){
+  const m=MIC||{},busy=MS&&MS.state==="busy";
+  $("ms-1").textContent=busy?MS.msg:m.present?"Microphone: "+m.name:(m.problem||"No microphone plugged in");
+  const last=MS&&MS.list&&MS.list[MS.list.length-1];
+  $("ms-2").textContent=busy?" ":MS&&MS.state==="failed"?MS.msg:MS&&MS.state==="done"?msAdvice(last):
+    m.present?"Ready":"Plug a USB measurement microphone into the player's USB port";
+  $("ms-prog").hidden=!busy;$("ms-progbar").style.width=(busy?MS.progress:0)+"%";
+  $("ms-go").disabled=busy||!m.present;$("ms-go").textContent=busy?"Measuring…":"Measure";
+  document.querySelectorAll("#ms-smooth .key").forEach(k=>k.classList.toggle("sel",+k.dataset.s===msSmooth));
+  document.querySelectorAll("#ms-ch .key").forEach(k=>k.classList.toggle("sel",k.dataset.c===msCh));
+  document.querySelectorAll("#ms-lv .key").forEach(k=>k.classList.toggle("sel",+k.dataset.l===msLv));
+  const box=$("ms-list");box.innerHTML="";const list=(MS&&MS.list)||[];
+  const css=getComputedStyle(document.documentElement);
+  list.slice().reverse().forEach(r=>{
+    const row=document.createElement("div");row.className="msrow";
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!msSel[r.id];cb.onchange=()=>{msSel[r.id]=cb.checked;msPlot()};
+    const sw=document.createElement("span");sw.className="ms-sw";sw.style.background=css.getPropertyValue(r.ch==="left"?"--vfd":"--lamp");
+    const t=document.createElement("span");t.className="ms-t";
+    t.innerHTML="<b></b><small></small>";t.firstChild.textContent=(r.ch==="left"?"Left":"Right")+" · "+msAgo(r.ago)+" · "+({"-30":"Quiet","-20":"Normal","-12":"Loud"}[r.level]||r.level+" dBFS");
+    t.lastChild.textContent="Peak "+dbfs(r.peak)+" · room "+dbfs(r.noise)+(r.clipped?" · OVERLOADED":"")+" · sound after "+r.delay.toFixed(0)+" ms";
+    const del=document.createElement("button");del.className="key";del.textContent="Delete";
+    del.onclick=async()=>{try{MS=await api("/api/v1/measure",{delete:r.id});delete msSel[r.id];msShow()}catch(e){$("ms-err").textContent=e.message}};
+    row.append(cb,sw,t,del);box.append(row)});
+  $("ms-listnote").hidden=!list.length;$("ms-dl").disabled=!list.some(r=>msSel[r.id]);$("ms-clear").disabled=!list.length;
+  $("ms-cal").textContent=MS&&MS.cal?"Calibrated for "+MS.cal+". The calibration is kept on the player.":
+    "None loaded. A measurement microphone comes with a calibration file for its serial number (for a UMIK-1, the 0° file from miniDSP's website); it corrects the microphone's own response.";
+  $("ms-calx").disabled=!(MS&&MS.cal);
+  msPlot();
+}
+async function loadMs(){
+  clearTimeout(msTimer);
+  if(loadMs.busy)return;loadMs.busy=true;
+  try{
+    MS=await api("/api/v1/measure");$("ms-err").textContent="";
+    const known=new Set(MS.list.map(r=>r.id));
+    for(const id of Object.keys(MSD))if(!known.has(+id)){delete MSD[id];delete msSel[id]}
+    for(const r of MS.list)if(!MSD[r.id]){try{MSD[r.id]=(await api("/api/v1/measure?id="+r.id)).db;if(!(r.id in msSel))msSel[r.id]=true}catch(e){}}
+    if(MS.cal!==msCalName){msCalName=MS.cal;MSCAL=null;if(MS.cal){try{const c=await api("/api/v1/measure?cal=1");MSCAL=c&&c.db}catch(e){}}}
+    msShow();
+  }catch(e){}                                           /* busy working out a response: just ask again */
+  finally{
+    loadMs.busy=false;
+    if(isOn("msst"))msTimer=setTimeout(()=>{if(!(MS&&MS.state==="busy"))loadMic();loadMs()},MS&&MS.state==="busy"?700:5000);
+  }
+}
+function openMeasure(){$("ms-err").textContent="";veil("msst",true);loadMic().then(msShow);loadMs()}
+$("eq-meas").onclick=openMeasure;
+$("mic-meas").onclick=()=>{if(micTest){micTest=0;loadMic(0)}openMeasure()};
+$("ms-close").onclick=()=>{veil("msst",false);clearTimeout(msTimer)};
+document.querySelectorAll("#ms-smooth .key").forEach(k=>k.onclick=()=>{msSmooth=+k.dataset.s;msShow()});
+document.querySelectorAll("#ms-ch .key").forEach(k=>k.onclick=()=>{msCh=k.dataset.c;msShow()});
+document.querySelectorAll("#ms-lv .key").forEach(k=>k.onclick=()=>{msLv=+k.dataset.l;msShow()});
+$("ms-go").onclick=async()=>{
+  $("ms-err").textContent="";
+  try{MS=await api("/api/v1/measure",{start:{ch:msCh,level:msLv}});msShow();loadMs()}catch(e){$("ms-err").textContent=e.message}};
+$("ms-clear").onclick=()=>actions("Delete every measurement?",[["Delete them all",async()=>{
+  try{MS=await api("/api/v1/measure",{clear:true});MSD={};msSel={};msShow()}catch(e){$("ms-err").textContent=e.message}}]]);
+/* the ticked averages, calibrated and unsmoothed, as text Room EQ Wizard can import (File > Import > frequency response) */
+$("ms-dl").onclick=()=>{
+  const save=msSmooth;msSmooth=1e9;
+  for(const ch of["left","right"]){
+    const c=msAvg(MS.list.filter(r=>r.ch===ch&&msSel[r.id]&&MSD[r.id]).map(r=>msCurve(r.id)));if(!c)continue;
+    const txt="* Music Only room measurement, "+ch+" speaker: average of "+MS.list.filter(r=>r.ch===ch&&msSel[r.id]).length+
+      (MS.cal?", calibrated for "+MS.cal:", uncalibrated")+"\n* Freq(Hz) SPL(dB, relative)\n"+c.map((v,k)=>MSF[k].toFixed(2)+" "+v.toFixed(2)).join("\n")+"\n";
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));a.download="music-only-"+ch+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+  msSmooth=save};
+/* a calibration file: lines of "frequency dB [phase]" (miniDSP, Dayton, REW); other lines skipped */
+function msParseCal(txt){
+  const pts=[];txt.split(/\r?\n/).forEach(l=>{if(/^\s*["*#;a-z]/i.test(l))return;const n=l.trim().split(/[\s,;]+/).map(Number);
+    if(n.length>=2&&isFinite(n[0])&&isFinite(n[1])&&n[0]>0)pts.push([n[0],n[1]])});
+  pts.sort((a,b)=>a[0]-b[0]);if(pts.length<10||pts[0][0]>100||pts[pts.length-1][0]<5000)return null;
+  return MSF.map(f=>{if(f<=pts[0][0])return pts[0][1];if(f>=pts[pts.length-1][0])return pts[pts.length-1][1];
+    let i=1;while(pts[i][0]<f)i++;const[a,b]=[pts[i-1],pts[i]],t=Math.log(f/a[0])/Math.log(b[0]/a[0]);return +(a[1]+(b[1]-a[1])*t).toFixed(2)})}
+$("ms-calf").onclick=()=>$("ms-calin").click();
+$("ms-calin").onchange=async()=>{
+  const f=$("ms-calin").files[0];$("ms-calin").value="";if(!f)return;$("ms-err").textContent="";
+  const db=msParseCal(await f.text());
+  if(!db){$("ms-err").textContent="That doesn't look like a microphone calibration file (lines of frequency and dB, 20 Hz to 20 kHz).";return}
+  try{MS=await api("/api/v1/measure",{cal:{name:f.name.replace(/\.[^.]*$/,"").slice(0,39),db}});msCalName=null;loadMs();toast("Calibration loaded")}catch(e){$("ms-err").textContent=e.message}};
+$("ms-calx").onclick=async()=>{try{MS=await api("/api/v1/measure",{cal:null});msCalName=null;MSCAL=null;loadMs()}catch(e){$("ms-err").textContent=e.message}};
 
 /* ---- the DAC */
 const khz=r=>(r/1000).toFixed(r%1000?1:0).replace(/\.0$/,"")+" kHz";

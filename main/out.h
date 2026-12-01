@@ -30,3 +30,7 @@ int out_vol_steps(void);
 void out_get_status(ua_status_t *st);             /* the chosen output's */
 void out_get_usb_status(ua_status_t *st);         /* the USB DAC's, whichever is chosen */
 void out_set_tap(ua_tap_fn fn, void *ctx);
+
+/* While true, both outputs send the stream untouched by crossfeed and room correction, and the
+ * bit-perfect check looks away: for room measurement's sweeps (measure.h). The volume still applies. */
+extern volatile bool g_out_raw;

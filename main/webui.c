@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include <strings.h>
 #include <ctype.h>
@@ -58,6 +59,7 @@
 #include "xfeed.h"                  /* headphone crossfeed (step 57) */
 #include "albums.h"                 /* every album, with a cover: for browsing by cover */
 #include "usb_mic.h"                /* the measurement microphone (room measurement, step 1) */
+#include "measure.h"                /* room measurement (step 2) */
 #include "webui_page.h"
 #include "webui_fonts.h"
 
@@ -2331,6 +2333,113 @@ static esp_err_t mic_get(httpd_req_t *r)
     return out_end();
 }
 
+/* GET /api/v1/measure: the state and the list of results; ?id=N: one result's response
+ * (MEAS_POINTS dB values on the 1/48-octave grid from 20 Hz); ?cal=1: the mic calibration. */
+static void out_db_list(const int16_t *db100)
+{
+    out_s("[");
+    for (int k = 0; k < MEAS_POINTS; k++) out_f("%s%.2f", k ? "," : "", db100[k] / 100.0);
+    out_s("]");
+}
+
+static esp_err_t measure_get_h(httpd_req_t *r)
+{
+    char v[12];
+    bool q = read_query(r);
+    if (q && qval("id", v, sizeof v)) {
+        int id = atoi(v);
+        meas_t *m = heap_caps_malloc(sizeof(meas_t), MALLOC_CAP_SPIRAM);
+        if (!m) return send_json_error(r, "500 Internal Server Error", "Out of memory");
+        bool found = false;
+        for (int i = 0; i < measure_count() && !found; i++) found = measure_get(i, m) && m->id == id;
+        if (!found) { free(m); return send_json_error(r, "404 Not Found", "No such measurement"); }
+        out_begin_own(r);
+        out_f("{\"id\":%u,\"db\":", m->id);
+        out_db_list(m->db100);
+        out_s("}");
+        free(m);
+        return out_end();
+    }
+    if (q && qval("cal", v, sizeof v)) {
+        char name[MEAS_CAL_NAME];
+        int16_t *db = heap_caps_malloc(sizeof(int16_t) * MEAS_POINTS, MALLOC_CAP_SPIRAM);
+        if (!db) return send_json_error(r, "500 Internal Server Error", "Out of memory");
+        bool have = measure_cal(name, sizeof name, db);
+        out_begin_own(r);
+        if (have) { out_s("{\"name\":"); out_js(name); out_s(",\"db\":"); out_db_list(db); out_s("}"); }
+        else out_s("null");
+        free(db);
+        return out_end();
+    }
+    static const char *const st[] = { "idle", "busy", "done", "failed" };
+    meas_status_t ms;
+    measure_status(&ms);
+    char cal[MEAS_CAL_NAME];
+    bool have_cal = measure_cal(cal, sizeof cal, NULL);
+    out_begin_own(r);
+    out_f("{\"state\":\"%s\",\"progress\":%d,\"msg\":", st[ms.state & 3], ms.progress);
+    out_js(ms.msg);
+    out_f(",\"points\":%d,\"f0\":20,\"perOct\":48,\"cal\":", MEAS_POINTS);
+    if (have_cal) out_js(cal); else out_s("null");
+    out_s(",\"list\":[");
+    meas_t *m = heap_caps_malloc(sizeof(meas_t), MALLOC_CAP_SPIRAM);
+    for (int i = 0; m && i < measure_count(); i++) {
+        if (!measure_get(i, m)) break;
+        out_f("%s{\"id\":%u,\"ch\":\"%s\",\"level\":%d,\"ago\":%lu,\"peak\":%.1f,\"noise\":%.1f,\"clipped\":%lu,\"delay\":%.1f}",
+              i ? "," : "", m->id, m->ch ? "right" : "left", m->level_db,
+              (unsigned long)(esp_timer_get_time() / 1000000 - m->when), m->peak_db, m->noise_db,
+              (unsigned long)m->clipped, m->delay_ms);
+    }
+    free(m);
+    out_s("]}");
+    return out_end();
+}
+
+/* POST {"start":{"ch":"left"|"right"|"both","level":-20}} | {"delete":id} | {"clear":true}
+ *      | {"cal":{"name":"...","db":[MEAS_POINTS numbers]}} | {"cal":null} */
+static esp_err_t measure_post_h(httpd_req_t *r)
+{
+    if (!from_our_page(r)) return send_json_error(r, "403 Forbidden", "Use the player's own page");
+    char *b = read_body(r);
+    cJSON *j = b ? cJSON_Parse(b) : NULL;
+    free(b);
+    if (!j) return send_json_error(r, "400 Bad Request", "Not JSON");
+    char why[96] = "";
+    bool ok = true;
+    cJSON *x;
+    if ((x = cJSON_GetObjectItem(j, "start"))) {
+        const char *ch = cJSON_GetStringValue(cJSON_GetObjectItem(x, "ch"));
+        cJSON *lv = cJSON_GetObjectItem(x, "level");
+        int c = ch && !strcmp(ch, "left") ? 0 : ch && !strcmp(ch, "right") ? 1 : 2;
+        ok = measure_start(c, cJSON_IsNumber(lv) ? lv->valueint : -20, why, sizeof why);
+    } else if ((x = cJSON_GetObjectItem(j, "delete")) && cJSON_IsNumber(x)) {
+        measure_delete((uint16_t)x->valueint);
+    } else if ((x = cJSON_GetObjectItem(j, "clear")) && cJSON_IsTrue(x)) {
+        measure_clear();
+    } else if ((x = cJSON_GetObjectItem(j, "cal"))) {
+        if (cJSON_IsNull(x)) {
+            ok = measure_set_cal(NULL, NULL);
+            if (!ok) snprintf(why, sizeof why, "Couldn't save it - try again");
+        } else {
+            const char *name = cJSON_GetStringValue(cJSON_GetObjectItem(x, "name"));
+            cJSON *db = cJSON_GetObjectItem(x, "db");
+            int16_t *v = heap_caps_malloc(sizeof(int16_t) * MEAS_POINTS, MALLOC_CAP_SPIRAM);
+            ok = v && name && name[0] && cJSON_IsArray(db) && cJSON_GetArraySize(db) == MEAS_POINTS;
+            for (int k = 0; ok && k < MEAS_POINTS; k++) {
+                cJSON *e = cJSON_GetArrayItem(db, k);
+                if (!cJSON_IsNumber(e) || fabs(e->valuedouble) > 60) ok = false;
+                else v[k] = (int16_t)lrint(e->valuedouble * 100);
+            }
+            if (!ok) snprintf(why, sizeof why, "That calibration doesn't look right");
+            else if (!(ok = measure_set_cal(name, v))) snprintf(why, sizeof why, "Couldn't save it - try again");
+            free(v);
+        }
+    }
+    cJSON_Delete(j);
+    if (!ok) return send_json_error(r, "409 Conflict", why);
+    return measure_get_h(r);
+}
+
 /* POST {"contact":"you@example.com"} ("" = forget the saved one) */
 static esp_err_t mb_post(httpd_req_t *r)
 {
@@ -3283,7 +3392,7 @@ void webui_start(void)
     c.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;       /* the stack in PSRAM: no internal RAM */
     c.max_open_sockets = 3;
     c.lru_purge_enable = true;                               /* a new visitor closes the oldest idle connection */
-    c.max_uri_handlers = 56;                                 /* 49 in use (45 + 4 fonts) */
+    c.max_uri_handlers = 56;                                 /* 51 in use (47 + 4 fonts) */
     c.max_req_hdr_len = 1536;                                /* phones send long headers */
     c.max_uri_len = 3200;                                    /* deep folders, %-encoded */
     httpd_handle_t h = NULL;
@@ -3341,6 +3450,8 @@ void webui_start(void)
         { .uri = "/api/v1/musicbrainz",      .method = HTTP_GET,     .handler = mb_get },
         { .uri = "/api/v1/musicbrainz",      .method = HTTP_POST,    .handler = mb_post },
         { .uri = "/api/v1/mic",              .method = HTTP_GET,     .handler = mic_get },
+        { .uri = "/api/v1/measure",          .method = HTTP_GET,     .handler = measure_get_h },
+        { .uri = "/api/v1/measure",          .method = HTTP_POST,    .handler = measure_post_h },
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) httpd_register_uri_handler(h, &uris[i]);
     httpd_register_err_handler(h, HTTPD_404_NOT_FOUND, not_found);
