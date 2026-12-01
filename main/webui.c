@@ -57,6 +57,7 @@
 #include "norm.h"                   /* level normalisation (step 54) */
 #include "xfeed.h"                  /* headphone crossfeed (step 57) */
 #include "albums.h"                 /* every album, with a cover: for browsing by cover */
+#include "usb_mic.h"                /* the measurement microphone (room measurement, step 1) */
 #include "webui_page.h"
 #include "webui_fonts.h"
 
@@ -2307,6 +2308,29 @@ static esp_err_t mb_get(httpd_req_t *r)
     return out_end();
 }
 
+/* GET /api/v1/mic[?listen=N]: the measurement microphone. listen=N keeps it recording for N more
+ * seconds (at most 60; 0 stops it), so the page asks again while its level meter shows. */
+static esp_err_t mic_get(httpd_req_t *r)
+{
+    char v[8];
+    if (read_query(r) && qval("listen", v, sizeof v)) {
+        int n = atoi(v);
+        usb_mic_listen(n < 0 ? 0 : n > 60 ? 60 : n);
+    }
+    mic_status_t m;
+    usb_mic_get_status(&m);
+    out_begin_own(r);
+    out_f("{\"present\":%s,\"listening\":%s,\"name\":", m.present ? "true" : "false", m.listening ? "true" : "false");
+    out_js(m.name);
+    out_f(",\"rate\":%lu,\"bits\":%u,\"channels\":%u,\"peak\":%.1f,\"rms\":%.1f,\"hold\":%.1f,"
+          "\"clipped\":%lu,\"packets\":%lu,\"errors\":%lu,\"problem\":",
+          (unsigned long)m.rate, m.bits, m.channels, m.peak_db, m.rms_db, m.peak_hold_db,
+          (unsigned long)m.clipped, (unsigned long)m.packets, (unsigned long)m.errors);
+    out_js(m.problem);
+    out_s("}");
+    return out_end();
+}
+
 /* POST {"contact":"you@example.com"} ("" = forget the saved one) */
 static esp_err_t mb_post(httpd_req_t *r)
 {
@@ -3259,7 +3283,7 @@ void webui_start(void)
     c.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;       /* the stack in PSRAM: no internal RAM */
     c.max_open_sockets = 3;
     c.lru_purge_enable = true;                               /* a new visitor closes the oldest idle connection */
-    c.max_uri_handlers = 56;                                 /* 48 in use (44 + 4 fonts) */
+    c.max_uri_handlers = 56;                                 /* 49 in use (45 + 4 fonts) */
     c.max_req_hdr_len = 1536;                                /* phones send long headers */
     c.max_uri_len = 3200;                                    /* deep folders, %-encoded */
     httpd_handle_t h = NULL;
@@ -3316,6 +3340,7 @@ void webui_start(void)
         { .uri = "/api/v1/name",             .method = HTTP_POST,    .handler = name_post },
         { .uri = "/api/v1/musicbrainz",      .method = HTTP_GET,     .handler = mb_get },
         { .uri = "/api/v1/musicbrainz",      .method = HTTP_POST,    .handler = mb_post },
+        { .uri = "/api/v1/mic",              .method = HTTP_GET,     .handler = mic_get },
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) httpd_register_uri_handler(h, &uris[i]);
     httpd_register_err_handler(h, HTTPD_404_NOT_FOUND, not_found);

@@ -63,6 +63,7 @@
 #include "verify.h"
 #include "albums.h"
 #include "health.h"
+#include "usb_mic.h"
 #include "tree.h"
 #include "songs.h"
 #include "plays.h"
@@ -907,6 +908,7 @@ void app_main(void)
         player_set_shuffle(s_shuffle_on);
         player_set_repeat((pl_repeat_t)s_repeat_mode);
         storage_start(on_storage, app_log);
+        if (usb_mic_start() != ESP_OK) app_log("No memory for the measurement microphone");   /* usb_mic.h */
     }
     ESP_LOGI(TAG, "internal RAM free %u bytes (largest block %u), DMA-capable free %u, PSRAM free %u",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
