@@ -34,21 +34,28 @@ static const char *TAG = "radio";
 #define STATIONS_FILE "stations.txt"
 #define USER_AGENT    "MusicOnly/1.0 (ESP32-P4)"
 
-/* Lossless (FLAC in Ogg) channels, with the channel numbers the now-playing
- * service uses (from api.radioparadise.com/api/list_chan). If one stops working,
- * check radioparadise.com/listen/stream-links for its current address.
- * The newer channels' addresses are from listeners' reports; each has an
- * alternative spelling that is tried if the first won't connect. */
-typedef struct { const char *name, *url, *alt; int api; } rp_t;
+/* The Radio Paradise channels, in Radio Paradise's own order, with the channel numbers the
+ * now-playing service uses (from api.radioparadise.com/api/list_chan and the channel picker on
+ * radioparadise.com/listen/stream-links, checked 13 Dec 2026). If one stops working, check that
+ * page for its current address. All are lossless (FLAC in Ogg) except Sanctuary, which Radio
+ * Paradise sends only as 64k AAC+; it goes through the ordinary stream reader. url_alt (the
+ * "with metadata" spelling) is tried if the first address won't connect. */
+typedef struct { const char *name, *url, *alt; int api; bool aac; } rp_t;
+#define RP "http://stream.radioparadise.com/"
 static const rp_t k_rp[] = {
-    { "Main Mix",   "http://stream.radioparadise.com/flac",           NULL,                                            0 },
-    { "Mellow Mix", "http://stream.radioparadise.com/mellow-flac",    NULL,                                            1 },
-    { "RockIt!",    "http://stream.radioparadise.com/rock-flac",      NULL,                                            2 },
-    { "The Globe",  "http://stream.radioparadise.com/global-flac",    NULL,                                            3 },
-    { "Beyond...",  "http://stream.radioparadise.com/beyond-flacm",   "http://stream.radioparadise.com/beyond-flac",   5 },
-    { "Serenity",   "http://stream.radioparadise.com/serenity-flacm", "http://stream.radioparadise.com/serenity-flac", 42 },
-    { "KFAT",       "http://stream.radioparadise.com/kfat-flacm",     "http://stream.radioparadise.com/kfat-flac",     945 },
+    { "Main Mix",   RP "flac",           NULL,                 0,    false },
+    { "Mellow Mix", RP "mellow-flac",    NULL,                 1,    false },
+    { "RockIt!",    RP "rock-flac",      NULL,                 2,    false },
+    { "The Globe",  RP "global-flac",    NULL,                 3,    false },
+    { "Beyond...",  RP "beyond-flacm",   RP "beyond-flac",     5,    false },
+    { "Velvet",     RP "velvet-flac",    RP "velvet-flacm",    9,    false },   /* new, Dec 2026 */
+    { "ParaSoul",   RP "parasoul-flac",  RP "parasoul-flacm",  13,   false },   /* new */
+    { "Sanctuary",  RP "sanctuary",      NULL,                 11,   true  },   /* new: AAC+ only */
+    { "Serenity",   RP "serenity-flac",  RP "serenity-flacm",  42,   false },   /* now offered as plain FLAC */
+    { "KFAT",       RP "kfat-flacm",     RP "kfat-flac",       945,  false },
+    { "Radio 2050", RP "radio2050-flac", RP "radio2050-flacm", 2050, false },   /* new */
 };
+#undef RP
 #define N_RP ((int)(sizeof(k_rp) / sizeof(k_rp[0])))
 
 /* ------------------------------------------------------------ shared state */
@@ -97,6 +104,7 @@ bool radio_channel_get(int i, radio_channel_t *out)
         out->url_alt = k_rp[i].alt;
         strlcpy(out->group, "Radio Paradise", sizeof(out->group));
         out->api_chan = k_rp[i].api;
+        out->rp_plain = k_rp[i].aac;
         return true;
     }
     bool ok = false;
@@ -105,7 +113,8 @@ bool radio_channel_get(int i, radio_channel_t *out)
         strlcpy(out->name, s_custom[i - N_RP].name, sizeof(out->name));
         strlcpy(out->url, s_custom[i - N_RP].url, sizeof(out->url));
         strlcpy(out->group, s_custom[i - N_RP].group, sizeof(out->group));
-        out->api_chan = -1;
+        out->api_chan = s_custom[i - N_RP].rp;          /* -1, or "| rp=N": Radio Paradise's song details */
+        out->rp_plain = true;
         ok = true;
     }
     if (s_list_lock) xSemaphoreGive(s_list_lock);
@@ -856,7 +865,7 @@ static void reader_task(void *arg)
     (void)arg;
     for (;;) {
         xSemaphoreTake(s_reader_go, portMAX_DELAY);
-        if (s_cur.api_chan >= 0) rp_session(&s_cur);
+        if (s_cur.api_chan >= 0 && !s_cur.rp_plain) rp_session(&s_cur);   /* Sanctuary, and yours, read like any station */
         else web_session(&s_cur);
         if (s_fmt == FMT_UNKNOWN && !s_failed) fail("Stopped");
         xSemaphoreGive(s_reader_done);
@@ -870,9 +879,11 @@ static void apply_api(radio_now_t *now, const void *arg)
 {
     const api_t *x = arg;
     if (!s_have_stream_tags) {                                    /* stream has no tags: use the service's */
-        strlcpy(now->title, x->t, sizeof(now->title));
+        bool named = x->t[0] || x->a[0];
+        /* Sanctuary and Radio 2050 answer with no song, just a programme name in "album": show that */
+        strlcpy(now->title, named ? x->t : x->al, sizeof(now->title));
         strlcpy(now->artist, x->a, sizeof(now->artist));
-        strlcpy(now->album, x->al, sizeof(now->album));
+        strlcpy(now->album, named ? x->al : "", sizeof(now->album));
         strlcpy(now->cover_url, x->cover, sizeof(now->cover_url));
     } else if (strcasecmp(now->title, x->t) == 0) {               /* same song as the stream says */
         strlcpy(now->cover_url, x->cover, sizeof(now->cover_url));

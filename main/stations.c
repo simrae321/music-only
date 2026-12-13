@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "stations.h"
+#include <stdlib.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -58,6 +59,27 @@ static void name_from_url(const char *url, char *out, size_t cap)
 }
 
 /* ------------------------------------------------------------ stations.txt */
+/* "Name | URL" or "Name | URL | rp=9": the name, the address and the Radio Paradise number (-1 if none) */
+static void split_station(const char *line, station_t *st)
+{
+    const char *bar = strchr(line, '|'), *end = line + strlen(line);
+    st->rp = -1;
+    copy_trim(line, bar, st->name, sizeof(st->name));
+    const char *u = bar + 1, *bar2 = strchr(u, '|');
+    copy_trim(u, bar2 ? bar2 : end, st->url, sizeof(st->url));
+    if (!bar2) return;
+    const char *p = bar2 + 1;
+    while (*p == ' ' || *p == '\t') p++;
+    if ((p[0] == 'r' || p[0] == 'R') && (p[1] == 'p' || p[1] == 'P')) {
+        p += 2;
+        while (*p == ' ' || *p == '=' || *p == ':') p++;
+        if (*p >= '0' && *p <= '9') {
+            long v = strtol(p, NULL, 10);
+            if (v >= 0 && v <= STATION_RP_MAX) st->rp = (int)v;
+        }
+    }
+}
+
 int stations_parse(const char *text, size_t len, station_t *out, int cap)
 {
     int n = 0;
@@ -91,9 +113,9 @@ int stations_parse(const char *text, size_t len, station_t *out, int cap)
 
         station_t *st = &out[n];
         const char *bar = strchr(line, '|');
-        if (bar) {                                           /* "Name | URL" */
-            copy_trim(line, bar, st->name, sizeof(st->name));
-            copy_trim(bar + 1, line + strlen(line), st->url, sizeof(st->url));
+        st->rp = -1;
+        if (bar) {                                           /* "Name | URL" [| rp=N] */
+            split_station(line, st);
         } else {
             copy_trim(line, line + strlen(line), st->url, sizeof(st->url));
             strlcpy(st->name, pending_name, sizeof(st->name));
@@ -174,7 +196,7 @@ static void last_group(const char *text, size_t len, char *group, size_t cap)
 }
 
 size_t stations_add(const char *text, size_t len, const char *group, const char *name, const char *url,
-                    char *out, size_t cap)
+                    int rp, char *out, size_t cap)
 {
     size_t o = put(out, cap, 0, text, len);
     if (len && text[len - 1] != '\n') o = put(out, cap, o, "\n", 1);
@@ -188,6 +210,11 @@ size_t stations_add(const char *text, size_t len, const char *group, const char 
     o = put(out, cap, o, name, strlen(name));
     o = put(out, cap, o, " | ", 3);
     o = put(out, cap, o, url, strlen(url));
+    if (rp >= 0 && rp <= STATION_RP_MAX) {
+        char t[16];
+        int k = snprintf(t, sizeof t, " | rp=%d", rp);
+        o = put(out, cap, o, t, (size_t)k);
+    }
     o = put(out, cap, o, "\n", 1);
     if (o >= cap) return 0;
     out[o] = 0;
@@ -227,11 +254,11 @@ size_t stations_remove(const char *text, size_t len, const station_t *want, char
             continue;
         }
         station_t st;
+        st.rp = -1;
         bool named_above = false;
         const char *bar = strchr(line, '|');
         if (bar) {
-            copy_trim(line, bar, st.name, sizeof(st.name));
-            copy_trim(bar + 1, line + strlen(line), st.url, sizeof(st.url));
+            split_station(line, &st);
         } else {
             copy_trim(line, line + strlen(line), st.url, sizeof(st.url));
             strlcpy(st.name, pending_name, sizeof(st.name));

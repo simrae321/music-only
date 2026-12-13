@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 /*
- * Internet radio: the Radio Paradise lossless channels, plus your own stations
+ * Internet radio: the Radio Paradise channels (lossless, but for Sanctuary), plus your own stations
  * from stations.txt on the SD card (or USB drive).
  *
  * A reader task fetches the stream over HTTP(S), follows .pls/.m3u playlists,
@@ -23,6 +23,8 @@ typedef struct {
     char url[300];
     const char *url_alt;         /* Radio Paradise: tried if url won't connect */
     int api_chan;                /* Radio Paradise now-playing channel; -1 for your own stations */
+    bool rp_plain;               /* a Radio Paradise channel read like any station (Sanctuary's AAC, or one
+                                  * of yours marked "| rp=N"), not by the FLAC-in-Ogg reader */
 } radio_channel_t;
 
 void radio_init(void);                   /* once, at start-up */
