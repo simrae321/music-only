@@ -494,6 +494,9 @@ html[data-finish=black] input[type=checkbox]{accent-color:var(--lamp)}
   <input id="st-folder" list="st-folders" placeholder="Top level">
   <datalist id="st-folders"></datalist>
   <div class="hint">Put a / between folders for one inside another, such as UK/BBC.</div>
+  <label for="st-rp">Radio Paradise channel number <span style="opacity:.6">(only for Radio Paradise)</span></label>
+  <input id="st-rp" inputmode="numeric" maxlength="5" placeholder="Leave empty for other stations">
+  <div class="hint">For a new Radio Paradise channel: on radioparadise.com/listen/stream-links, choose the channel and FLAC, copy its address above, and enter its number here (it's in the channel list, such as 9 for Velvet). It then shows song details and covers like the built-in channels. Put it in the Radio Paradise folder to keep them together.</div>
   <div class="err" id="st-err"></div>
   <div class="row2"><button type="button" class="key" id="st-cancel">Cancel</button><button type="submit" class="key go" id="st-save">Save station</button></div>
 </form></div>
@@ -1073,7 +1076,7 @@ function actions(title,list,close){
   veil("actions",true);
 }
 async function openAdd(folder){
-  $("st-name").value="";$("st-url").value="";$("st-folder").value=folder;$("st-err").textContent="";
+  $("st-name").value="";$("st-url").value="";$("st-folder").value=folder;$("st-rp").value="";$("st-err").textContent="";
   veil("addst",true);$("st-name").focus();
   try{const j=await api("/api/v1/stations");const d=$("st-folders");d.innerHTML="";
     (j.folders||[]).forEach(f=>{const o=document.createElement("option");o.value=f;d.appendChild(o)});
@@ -1083,10 +1086,11 @@ async function openAdd(folder){
 $("st-cancel").onclick=()=>veil("addst",false);
 $("st-form").onsubmit=async e=>{
   e.preventDefault();
-  const name=$("st-name").value.trim(),url=$("st-url").value.trim(),folder=$("st-folder").value.trim();
+  const name=$("st-name").value.trim(),url=$("st-url").value.trim(),folder=$("st-folder").value.trim(),rp=$("st-rp").value.trim();
+  if(rp&&!/^\d{1,5}$/.test(rp)){$("st-err").textContent="The Radio Paradise channel number should be a whole number, such as 9.";return}
   $("st-err").textContent="";$("st-save").disabled=true;
   try{
-    const r=await api("/api/v1/stations",{action:"add",name:name,url:url,folder:folder});
+    const r=await api("/api/v1/stations",{action:"add",name:name,url:url,folder:folder,rp:rp?+rp:null});
     veil("addst",false);
     const dest="radio"+(folder?"/"+folder.split("/").map(x=>x.trim()).filter(Boolean).join("/"):"");
     setTab("radio");await open(dest);

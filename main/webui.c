@@ -1997,21 +1997,27 @@ static esp_err_t stations_post(httpd_req_t *r)
         const char *n = cJSON_GetStringValue(cJSON_GetObjectItem(j, "name"));
         const char *u = cJSON_GetStringValue(cJSON_GetObjectItem(j, "url"));
         const char *g = cJSON_GetStringValue(cJSON_GetObjectItem(j, "folder"));
+        const cJSON *rpj = cJSON_GetObjectItem(j, "rp");      /* optional: a Radio Paradise channel's number */
+        int rp = -1;
+        if (cJSON_IsNumber(rpj)) rp = rpj->valueint;
+        else if (cJSON_IsString(rpj) && rpj->valuestring[0]) rp = atoi(rpj->valuestring);
         radio_load_stations();
         if (!n || !stations_clean(n, name, sizeof(name), STATION_NAME)) why = "Give the station a name (up to 47 letters)";
         else if (!u || !stations_clean(u, url, sizeof(url), STATION_URL))
             why = "The stream address must start with http:// or https:// and have no spaces";
         else if (!stations_clean(g ? g : "", group, sizeof(group), STATION_GROUP)) why = "That folder name is too long";
+        else if (rpj && !cJSON_IsNull(rpj) && (rp < 0 || rp > STATION_RP_MAX) &&
+                 !(cJSON_IsString(rpj) && !rpj->valuestring[0])) why = "The Radio Paradise channel number should be 0 to 99999";
         else if (radio_channel_count() - radio_rp_count() >= ST_MAX) why = "stations.txt is full (100 stations)";
         else if (!st_path(path, sizeof(path))) why = "No SD card or USB drive to save stations on";
         else {
-            size_t len, extra = strlen(name) + strlen(url) + strlen(group) + 16;
+            size_t len, extra = strlen(name) + strlen(url) + strlen(group) + 32;
             char *old = st_read(path, &len, 0);
             char *neu = heap_caps_malloc(len + extra + 1, MALLOC_CAP_SPIRAM);
             size_t nl = 0;
             if (!old || !neu) why = "Out of memory";
             else if (len + extra > ST_FILE_MAX) why = "stations.txt is too big to add to";
-            else if (!(nl = stations_add(old, len, group, name, url, neu, len + extra + 1))) why = "Out of memory";
+            else if (!(nl = stations_add(old, len, group, name, url, rp, neu, len + extra + 1))) why = "Out of memory";
             else if (!st_write(path, neu, nl)) why = "Couldn't save stations.txt";
             free(old);
             free(neu);

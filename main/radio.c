@@ -104,7 +104,7 @@ bool radio_channel_get(int i, radio_channel_t *out)
         out->url_alt = k_rp[i].alt;
         strlcpy(out->group, "Radio Paradise", sizeof(out->group));
         out->api_chan = k_rp[i].api;
-        out->rp_aac = k_rp[i].aac;
+        out->rp_plain = k_rp[i].aac;
         return true;
     }
     bool ok = false;
@@ -113,7 +113,8 @@ bool radio_channel_get(int i, radio_channel_t *out)
         strlcpy(out->name, s_custom[i - N_RP].name, sizeof(out->name));
         strlcpy(out->url, s_custom[i - N_RP].url, sizeof(out->url));
         strlcpy(out->group, s_custom[i - N_RP].group, sizeof(out->group));
-        out->api_chan = -1;
+        out->api_chan = s_custom[i - N_RP].rp;          /* -1, or "| rp=N": Radio Paradise's song details */
+        out->rp_plain = true;
         ok = true;
     }
     if (s_list_lock) xSemaphoreGive(s_list_lock);
@@ -864,7 +865,7 @@ static void reader_task(void *arg)
     (void)arg;
     for (;;) {
         xSemaphoreTake(s_reader_go, portMAX_DELAY);
-        if (s_cur.api_chan >= 0 && !s_cur.rp_aac) rp_session(&s_cur);   /* Sanctuary (AAC) reads like any station */
+        if (s_cur.api_chan >= 0 && !s_cur.rp_plain) rp_session(&s_cur);   /* Sanctuary, and yours, read like any station */
         else web_session(&s_cur);
         if (s_fmt == FMT_UNKNOWN && !s_failed) fail("Stopped");
         xSemaphoreGive(s_reader_done);

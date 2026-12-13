@@ -10,7 +10,11 @@
 #   [Jazz]       a folder called Jazz
 #   [UK/BBC]     a folder BBC inside a folder UK
 #   []           back to the top level
-# Radio Paradise always has its own folder.
+# Radio Paradise always has its own folder. When Radio Paradise adds a channel, you can
+# add it yourself: its FLAC address from radioparadise.com/listen/stream-links, then
+# "| rp=" and its number from the channel list there, for its song details and covers:
+#   [Radio Paradise]
+#   Velvet | http://stream.radioparadise.com/velvet-flac | rp=9
 
 [UK]
 Classic FM | http://media-the.musicradio.com/ClassicFM

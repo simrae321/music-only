@@ -24,11 +24,15 @@ typedef struct {
     char name[STATION_NAME_LEN];
     char url[STATION_URL_LEN];
     char group[STATION_GROUP_LEN];       /* folder: "" = top level, "UK/BBC" = BBC inside UK */
+    int rp;                              /* a Radio Paradise channel's now-playing number ("| rp=9"); -1 if not */
 } station_t;
 
 /* stations.txt, one station per line:
  *     BBC World Service | http://stream.live.vc.bbcmedia.co.uk/bbc_world_service
  *     http://somafm.com/groovesalad.pls          (no name: the address is shown)
+ *     Velvet | http://stream.radioparadise.com/velvet-flac | rp=9
+ *         (a Radio Paradise channel: rp= is its number in the channel picker on
+ *         radioparadise.com/listen/stream-links, for its song details and covers)
  * Lines starting with # are comments; an .m3u "#EXTINF:-1,Name" line names the
  * address on the line after it, so a pasted .m3u file works too.
  * A line like [Jazz] puts the stations after it in a folder; [UK/BBC] makes a
@@ -45,7 +49,8 @@ bool stations_clean(const char *in, char *out, size_t cap, int what);
  * added unless the file already ends in that folder). Returns the new length, 0 if
  * it doesn't fit in cap. */
 size_t stations_add(const char *text, size_t len, const char *group, const char *name, const char *url,
-                    char *out, size_t cap);
+                    int rp, char *out, size_t cap);          /* rp < 0: not Radio Paradise */
+#define STATION_RP_MAX 99999
 /* The text without the station (matched as stations_parse reads it: name, address
  * and folder). (size_t)-1 if it isn't there. */
 size_t stations_remove(const char *text, size_t len, const station_t *want, char *out, size_t cap);

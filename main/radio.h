@@ -23,7 +23,8 @@ typedef struct {
     char url[300];
     const char *url_alt;         /* Radio Paradise: tried if url won't connect */
     int api_chan;                /* Radio Paradise now-playing channel; -1 for your own stations */
-    bool rp_aac;                 /* a Radio Paradise channel sent as AAC (Sanctuary), not FLAC in Ogg */
+    bool rp_plain;               /* a Radio Paradise channel read like any station (Sanctuary's AAC, or one
+                                  * of yours marked "| rp=N"), not by the FLAC-in-Ogg reader */
 } radio_channel_t;
 
 void radio_init(void);                   /* once, at start-up */
