@@ -11,5 +11,8 @@ dependencies:
     version: ==1.2.5
   espressif/esp_hosted:
     version: 1.4.*
+    # a local copy of 1.4.7 with one change: SDIO streaming receive buffers in PSRAM, not internal DMA RAM
+    # (they grow to the biggest burst; a burst at a radio station change crashed in sdio_rx_get_buffer)
+    override_path: "../components/esp_hosted"
   espressif/esp_audio_codec: ^2.6.2
   espressif/mdns: '*'

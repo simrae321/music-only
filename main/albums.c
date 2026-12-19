@@ -28,6 +28,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <errno.h>
 #include "upnp_xml.h"
 
 #ifndef ALB_ROOT
@@ -221,6 +222,7 @@ static void clean(char *s)
 
 static bool s_put_new;              /* the last rec_put added an album the index didn't have */
 static int s_new;                   /* albums added in this pass (the first few are logged) */
+static bool s_sd_err;               /* a folder or tag couldn't be read in this pass: nothing is dropped */
 #define NEW_LOGGED 20
 
 static bool log_new(void)
@@ -451,10 +453,15 @@ static bool folder_image(const char *dir, const list_t *l, char *out, size_t cap
 static bool read_list(const char *dir, list_t *l)
 {
     DIR *d = opendir(dir);
-    if (!d) return false;
+    if (!d) { s_sd_err = true; return false; }
     struct dirent *de;
     char p[CSRC_LEN];
-    while ((de = readdir(d)) != NULL) {
+    for (;;) {
+        errno = 0;
+        if ((de = readdir(d)) == NULL) {
+            if (errno) s_sd_err = true;                     /* a read error, not the end of the folder */
+            break;
+        }
         const char *nm = de->d_name;
         if (nm[0] == '.') continue;
         bool isdir;
@@ -498,7 +505,10 @@ static int sd_album(const char *dir, const list_t *l, const int *idx, int na, co
     for (int i = 0; i < n; i++) {
         alb_tags_t *t = &s_tags[i];
         memset(t, 0, sizeof(*t));
-        if ((size_t)snprintf(p, sizeof(p), "%s/%s", dir, l->names + l->off[idx[i]]) < sizeof(p)) env_tags(p, t);
+        if ((size_t)snprintf(p, sizeof(p), "%s/%s", dir, l->names + l->off[idx[i]]) < sizeof(p)) {
+            errno = 0;
+            if (!env_tags(p, t) && errno == EIO) s_sd_err = true;   /* the card failed, not the file */
+        }
         albums[i] = t->album; aart[i] = t->albumartist; art[i] = t->artist;
         if (pic < 0 && t->pic && t->pic_len) pic = i;
     }
@@ -943,7 +953,9 @@ static void pass(void)
     s_tags = env_big(sizeof(alb_tags_t) * SD_SAMPLE);
     if (s_tags) {
         DIR *d = opendir(ALB_ROOT);
-        if (d) { closedir(d); scan_sd(ALB_ROOT, 0, ""); sd_read = env_sd_ok(); }
+        s_sd_err = false;
+        if (d) { closedir(d); scan_sd(ALB_ROOT, 0, ""); sd_read = env_sd_ok() && !s_sd_err; }
+        if (s_sd_err) ALOG("the SD card couldn't all be read: no albums dropped this time%s", "");
         free(s_tags);
         s_tags = NULL;
     }

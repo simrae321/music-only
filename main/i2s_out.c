@@ -29,7 +29,8 @@ static const char *TAG = "i2s_out";
 #define BLOCK_FRAMES 480                          /* frames per write (10 ms at 48 kHz) */
 #define DMA_BUFS     8                            /* DMA buffers of BLOCK_FRAMES each: ~87 ms at 44.1 kHz (step 53: was
                                                      4 x 240 = 20 ms, too little for the busy first seconds of a stream) */
-#define TASK_PRIO    19                           /* above lwIP (18) and the Ethernet/USB tasks, below ESP-Hosted (23) */
+#define TASK_PRIO    24                           /* the top: above ESP-Hosted (23) too, whose tasks run flat out in a
+                                                      radio stream's opening burst (was 19) */
 
 static i2s_chan_handle_t s_tx;
 static TaskHandle_t s_task;

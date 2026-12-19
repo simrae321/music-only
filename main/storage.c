@@ -9,6 +9,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -58,6 +59,11 @@ static void set_mounted(source_t src, bool m)
 
 /* ------------------------------------------------------------ microSD */
 static sdmmc_card_t *s_sd_card;
+/* The SD driver's bounce buffer, made once. FATFS's buffers sit in PSRAM, not lined up for DMA, so each read
+ * went through a buffer the driver allocated from internal DMA memory; with the radio on that runs out
+ * ("allocate_dma_buf: not enough mem") and reads fail. The P4's SD controller can DMA to cache-line-aligned PSRAM. */
+#define SD_BOUNCE_BYTES (32 * 1024)
+static void *s_sd_bounce;
 static sd_pwr_ctrl_handle_t s_sd_pwr;
 
 static esp_err_t sd_card_mount(void)
@@ -82,7 +88,12 @@ static esp_err_t sd_card_mount(void)
         .width = 4,
         .flags = 0,
     };
-    return esp_vfs_fat_sdmmc_mount(SD_MOUNT_POINT, &host, &slot, &mount_config, &s_sd_card);
+    esp_err_t e = esp_vfs_fat_sdmmc_mount(SD_MOUNT_POINT, &host, &slot, &mount_config, &s_sd_card);
+    if (e == ESP_OK) {
+        if (!s_sd_bounce) s_sd_bounce = heap_caps_aligned_calloc(128, 1, SD_BOUNCE_BYTES, MALLOC_CAP_SPIRAM);
+        if (s_sd_bounce && s_sd_card) s_sd_card->host.dma_aligned_buffer = s_sd_bounce;   /* (a new card copy each mount) */
+    }
+    return e;
 }
 
 static void sd_mount(void)
