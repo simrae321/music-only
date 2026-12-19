@@ -51,7 +51,7 @@ static void usb_lib_task(void *arg)
 
 esp_err_t usb_core_start(void)
 {
-    xTaskCreate(usb_lib_task, "usb_lib", 4096, xTaskGetCurrentTaskHandle(), 11, NULL);
+    xTaskCreate(usb_lib_task, "usb_lib", 4096, xTaskGetCurrentTaskHandle(), 24, NULL);   /* feeds ua_client: the top too (was 11) */
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     return s_install_err;
 }

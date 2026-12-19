@@ -853,7 +853,7 @@ esp_err_t usb_audio_start(ua_log_fn log, ua_change_fn on_change)
 
     TaskHandle_t audio;
     xTaskCreate(audio_task, "usb_audio", 8192, NULL, 5, &audio);   /* also updates the DAC label */
-    xTaskCreate(client_task, "ua_client", 6144, audio, 10, NULL);
+    xTaskCreate(client_task, "ua_client", 6144, audio, 24, NULL);   /* the OUT callbacks: the top, above lwIP (18) and ESP-Hosted (23); was 10 */
     return ESP_OK;
 }
 

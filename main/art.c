@@ -284,7 +284,10 @@ static const char *decode_and_show(size_t n)
 }
 
 /* ------------------------------------------------------------ covers from the web (radio) */
-typedef struct { uint8_t *buf; size_t len, cap; bool overflow; } dl_t;
+typedef struct { uint8_t *buf; size_t len, cap; bool overflow; int64_t t0; } dl_t;
+/* Covers arrive at most this fast. Taken at full network speed, the burst kept both cores busy in the
+ * network tasks long enough to starve the audio output (clicks at song changes). */
+#define DL_BYTES_PER_S (512 * 1024)
 
 static esp_err_t dl_event(esp_http_client_event_t *e)
 {
@@ -295,6 +298,10 @@ static esp_err_t dl_event(esp_http_client_event_t *e)
         if (d->len + (size_t)e->data_len > d->cap) { d->overflow = true; return ESP_OK; }
         memcpy(d->buf + d->len, e->data, e->data_len);
         d->len += e->data_len;
+        int64_t now = esp_timer_get_time();
+        if (!d->t0) d->t0 = now;
+        int64_t due = d->t0 + (int64_t)d->len * 1000000 / DL_BYTES_PER_S;
+        if (due - now >= 2000) vTaskDelay(pdMS_TO_TICKS((due - now) / 1000));   /* the server waits (TCP window) */
     }
     return ESP_OK;
 }
@@ -302,7 +309,8 @@ static esp_err_t dl_event(esp_http_client_event_t *e)
 /* GET url into buf (follows redirects). Returns the byte count, 0 on failure; *status = HTTP status. */
 static size_t fetch(const char *url, const char *user_agent, uint8_t *buf, size_t cap, int *status)
 {
-    dl_t d = { buf, 0, cap, false };
+    dl_t d = { buf, 0, cap, false, 0 };
+    int64_t t_start = esp_timer_get_time();
     esp_http_client_config_t cfg = {
         .url = url,
         .event_handler = dl_event,
@@ -322,6 +330,8 @@ static size_t fetch(const char *url, const char *user_agent, uint8_t *buf, size_
     esp_http_client_cleanup(c);
     net_https_end();
     *status = code;
+    if (code == 200 && d.len)                                 /* to line up with any output dropouts */
+        ESP_LOGI(TAG, "cover: %u KB in %d ms", (unsigned)(d.len / 1024), (int)((esp_timer_get_time() - t_start) / 1000));
     if (code != 200 || d.overflow || d.len == 0) {
         if (code != 404) ESP_LOGW(TAG, "download failed (%s, HTTP %d%s)", esp_err_to_name(e), code,
                                   d.overflow ? ", too big" : "");

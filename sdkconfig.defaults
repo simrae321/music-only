@@ -140,3 +140,6 @@ CONFIG_USB_HOST_DWC_DMA_CAP_MEMORY_IN_PSRAM=y
 # end of Component config
 
 CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+
+# long cache writebacks (JPEG, big buffers) in 128 KB pieces, so interrupts are not held off for long
+CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS=y
